@@ -7,7 +7,17 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+SECRETS_DIR = BASE_DIR / "secrets"
+
+# Обычные настройки лежат в .env в корне проекта.
 load_dotenv(BASE_DIR / ".env")
+
+# Пароли, ключи и токены — в отдельной папке secrets/, она в .gitignore.
+# Файлы secrets/*.env перекрывают значения из корневого .env.
+if SECRETS_DIR.is_dir():
+    for secrets_file in sorted(SECRETS_DIR.iterdir()):
+        if secrets_file.is_file() and secrets_file.name.endswith(".env"):
+            load_dotenv(secrets_file, override=True)
 
 
 def _bool_env(name: str, default: bool = False) -> bool:
@@ -57,9 +67,10 @@ def build_config(instance_path: str) -> dict:
         "CSRF_ENABLED": True,
         "SEED_DEFAULT_USERS": _bool_env("SEED_DEFAULT_USERS", True),
         "SEED_ADMIN_USERNAME": os.getenv("SEED_ADMIN_USERNAME", "admin"),
-        "SEED_ADMIN_PASSWORD": os.getenv("SEED_ADMIN_PASSWORD", "admin123"),
+        "SEED_ADMIN_PASSWORD": os.getenv("SEED_ADMIN_PASSWORD", "").strip(),
         "SEED_MANAGER_USERNAME": os.getenv("SEED_MANAGER_USERNAME", "manager"),
-        "SEED_MANAGER_PASSWORD": os.getenv("SEED_MANAGER_PASSWORD", "manager123"),
+        "SEED_MANAGER_PASSWORD": os.getenv("SEED_MANAGER_PASSWORD", "").strip(),
+        "DEMO_ACCESS": _bool_env("DEMO_ACCESS", False),
         "NOTIFICATION_CHANNEL": os.getenv("NOTIFICATION_CHANNEL", "sms").lower(),
         "NOTIFICATION_FORCE_FAILURE": _bool_env("NOTIFICATION_FORCE_FAILURE", False),
         "SMS_MODE": os.getenv("SMS_MODE", "console").strip().lower(),

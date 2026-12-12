@@ -79,8 +79,10 @@ python -m venv .venv
 # 3. Установить зависимости
 python -m pip install -r requirements.txt
 
-# 4. Создать .env (необязательно: значения по умолчанию уже рабочие)
+# 4. Создать настройки и файл секретов (необязательно)
 Copy-Item .env.example .env
+New-Item -ItemType Directory -Force secrets | Out-Null
+Copy-Item deploy/secrets.env.example secrets/.env
 
 # 5. Запустить приложение
 python run.py
@@ -90,19 +92,23 @@ python run.py
 скачайте архив репозитория или установите Git для Windows.
 
 Приложение откроется на <http://127.0.0.1:5000>. При первом запуске автоматически
-создаются база `instance/autoparts.sqlite3`, схема и два демо-пользователя.
+создаются база `instance/autoparts.sqlite3`, схема и два пользователя. Пароли для
+них задаются в `secrets/.env`; если они не указаны, пароли генерируются и
+сохраняются в `instance/initial_passwords.txt`.
 
 ## Деплой на PythonAnywhere
 
 Проект можно бесплатно разместить на PythonAnywhere: там работает Flask,
 а файл SQLite сохраняется между перезапусками. Пошаговая инструкция,
-WSGI-файл и пример `.env` находятся в папке [`deploy/`](deploy/PYTHONANYWHERE.md).
+WSGI-файл и шаблоны настроек находятся в папке
+[`deploy/`](deploy/PYTHONANYWHERE.md).
 
 Кратко:
 
 1. Загрузить код в `/home/USERNAME/autoparts-tracker`.
 2. Создать виртуальное окружение и установить `requirements.txt`.
-3. Создать `.env` из `deploy/env.pythonanywhere.example`.
+3. Создать `.env` из `deploy/env.pythonanywhere.example`, а пароли и ключи
+   положить в `secrets/.env` из `deploy/secrets.env.example`.
 4. Создать Manual Web App, указать virtualenv и WSGI-файл.
 5. Добавить статическое правило `/static/` → `app/static`.
 6. Нажать **Reload**.
@@ -157,14 +163,20 @@ Streamlit-приложения, а не Flask.
 
 ### Демо-доступ
 
-| Роль | Логин | Пароль |
-| --- | --- | --- |
-| Администратор | `admin` | `admin123` |
-| Менеджер | `manager` | `manager123` |
+Логины первых пользователей — `admin` (администратор) и `manager` (менеджер).
+Пароли задаются в `secrets/.env` переменными `SEED_ADMIN_PASSWORD` и
+`SEED_MANAGER_PASSWORD` **до первого запуска**. Если пароли не заданы, они
+генерируются и сохраняются в `instance/initial_passwords.txt`.
 
-Пароли по умолчанию можно изменить через переменные окружения
-`SEED_ADMIN_PASSWORD` и `SEED_MANAGER_PASSWORD` **до первого запуска** либо
-командой `flask set-password`.
+Кнопки быстрого входа на странице входа показываются только при
+`DEMO_ACCESS=1` в `secrets/.env`. На рабочем сайте оставляйте `DEMO_ACCESS=0`:
+эти кнопки раскрывают пароли из файла секретов.
+
+Сменить пароль позже:
+
+```powershell
+flask --app run.py set-password admin
+```
 
 ### Демонстрационные заказы
 
@@ -178,8 +190,16 @@ flask --app run.py seed-demo
 
 ## Переменные окружения
 
-Скопируйте `.env.example` в `.env`. Все параметры необязательны для локального
-запуска. Файл `.env` в репозиторий не попадает.
+Настройки делятся на два файла, оба не попадают в GitHub:
+
+- `.env` в корне — обычные параметры (порт, часовой пояс, режимы).
+  Шаблон: `.env.example`.
+- `secrets/.env` — пароли, `SECRET_KEY`, ключи и токены провайдеров.
+  Шаблон: `deploy/secrets.env.example`, вся папка `secrets/` в `.gitignore`.
+
+Значения из `secrets/*.env` перекрывают одноимённые переменные из `.env`.
+Все параметры необязательны: при первом запуске пароли генерируются
+в `instance/initial_passwords.txt`.
 
 | Переменная | По умолчанию | Назначение |
 | --- | --- | --- |
@@ -189,9 +209,10 @@ flask --app run.py seed-demo
 | `APP_PORT` | `5000` | Порт приложения |
 | `APP_DEBUG` | `0` | Режим разработки; не включайте на общем компьютере |
 | `APP_TIMEZONE` | `Europe/Moscow` | Часовой пояс отображения дат |
-| `SEED_DEFAULT_USERS` | `1` | Создавать демо-пользователей при пустой базе |
-| `SEED_ADMIN_USERNAME` / `SEED_ADMIN_PASSWORD` | `admin` / `admin123` | Первый администратор |
-| `SEED_MANAGER_USERNAME` / `SEED_MANAGER_PASSWORD` | `manager` / `manager123` | Первый менеджер |
+| `SEED_DEFAULT_USERS` | `1` | Создавать пользователей при пустой базе |
+| `SEED_ADMIN_USERNAME` / `SEED_ADMIN_PASSWORD` | `admin` / генерируется | Первый администратор |
+| `SEED_MANAGER_USERNAME` / `SEED_MANAGER_PASSWORD` | `manager` / генерируется | Первый менеджер |
+| `DEMO_ACCESS` | `0` | Кнопки демо-доступа с паролями на странице входа |
 | `NOTIFICATION_CHANNEL` | `sms` | Канал по умолчанию: `sms` или `max` |
 | `NOTIFICATION_FORCE_FAILURE` | `0` | Имитировать ошибку отправки для проверки сценария |
 | `SMS_MODE` | `console` | `console` или `webhook` |
@@ -261,10 +282,10 @@ HTTP-ошибка, таймаут или недоступность провай
 
 ```text
 autoparts-tracker/
-├─ deploy/                  # WSGI, пример .env и инструкция для PythonAnywhere
+├─ deploy/                  # WSGI, шаблоны .env и инструкция для PythonAnywhere
 ├─ app/
 │  ├─ __init__.py           # фабрика приложения, фильтры, контекст, ошибки
-│  ├─ config.py             # конфигурация из .env
+│  ├─ config.py             # конфигурация из .env и secrets/*.env
 │  ├─ constants.py          # статусы, роли, шаблон сообщения
 │  ├─ db.py                 # подключение, миграции, seed пользователей
 │  ├─ security.py           # сессия, роли, CSRF
@@ -279,6 +300,7 @@ autoparts-tracker/
 │  ├─ services/             # бизнес-логика: заказы, клиенты, уведомления, настройки, пользователи
 │  ├─ static/               # app.css и app.js
 │  └─ templates/            # Jinja-шаблоны
+├─ secrets/                 # пароли и ключи (создаётся вручную, в Git не входит)
 ├─ tests/test_app.py        # интеграционные тесты
 ├─ instance/                # база и секрет (создаётся автоматически, в Git не входит)
 ├─ .env.example
@@ -366,11 +388,13 @@ python -m unittest discover -s tests -v
 
 MVP рассчитан на локальный запуск или небольшой магазин. Перед публикацией в сеть:
 
-- задайте стойкий `SECRET_KEY` и смените пароли демо-пользователей;
+- задайте стойкий `SECRET_KEY` и пароли пользователей в `secrets/.env`;
+- не включайте `DEMO_ACCESS=1` на рабочем сайте;
 - отключите `SEED_DEFAULT_USERS` после первичной настройки;
+- проверьте, что папка `secrets/` и файл `.env` не попали в Git;
 - запускайте через WSGI-сервер (например, `waitress` на Windows) без `debug=True`;
 - включите HTTPS и флаг `SESSION_COOKIE_SECURE`;
-- настройте резервное копирование файла SQLite;
+- настройте резервное копирование файла SQLite и папки `secrets/`;
 - подключите реальные SMS/MAX-провайдеры и проверьте контракт webhook на их стороне.
 
 ## Лицензия

@@ -89,7 +89,9 @@ python -c "import flask, dotenv, tzdata; print('ok')"
 
 ---
 
-## 3. Создать `.env`
+## 3. Создать `.env` и `secrets/.env`
+
+Настройки без секретов:
 
 ```bash
 cd ~/autoparts-tracker
@@ -97,10 +99,19 @@ cp deploy/env.pythonanywhere.example .env
 nano .env
 ```
 
+Пароли и ключи — в отдельную папку `secrets/`, она в `.gitignore`:
+
+```bash
+mkdir -p ~/autoparts-tracker/secrets
+cp deploy/secrets.env.example ~/autoparts-tracker/secrets/.env
+nano ~/autoparts-tracker/secrets/.env
+```
+
 Заполните значения:
 
+`.env`:
+
 ```dotenv
-SECRET_KEY=длинная-случайная-строка
 DATABASE_PATH=/home/USERNAME/autoparts-tracker/instance/autoparts.sqlite3
 APP_TIMEZONE=Europe/Moscow
 APP_DEBUG=0
@@ -109,13 +120,23 @@ APP_PORT=5000
 
 SEED_DEFAULT_USERS=1
 SEED_ADMIN_USERNAME=admin
-SEED_ADMIN_PASSWORD=ВАШ_СИЛЬНЫЙ_ПАРОЛЬ
 SEED_MANAGER_USERNAME=manager
-SEED_MANAGER_PASSWORD=ВАШ_ПАРОЛЬ_МЕНЕДЖЕРА
 
 NOTIFICATION_CHANNEL=sms
 SMS_MODE=console
 MAX_MODE=console
+```
+
+`secrets/.env`:
+
+```dotenv
+SECRET_KEY=длинная-случайная-строка
+SEED_ADMIN_PASSWORD=ВАШ_СИЛЬНЫЙ_ПАРОЛЬ
+SEED_MANAGER_PASSWORD=ВАШ_ПАРОЛЬ_МЕНЕДЖЕРА
+DEMO_ACCESS=0
+SMS_API_KEY=
+SMS_AUTH_HEADER=
+MAX_BOT_TOKEN=
 ```
 
 Сгенерировать `SECRET_KEY`:
@@ -124,16 +145,18 @@ MAX_MODE=console
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-Сохраните файл: в `nano` — `Ctrl+O`, Enter, затем `Ctrl+X`.
+Сохраните файлы: в `nano` — `Ctrl+O`, Enter, затем `Ctrl+X`.
 
 Важно:
 
 - `DATABASE_PATH` должен быть **абсолютным** и указывать внутрь проекта;
-- не загружайте локальный `instance/` с рабочей базой — на сервере база
-  создастся заново;
+- не загружайте локальные `instance/` и `secrets/` — на сервере они создаются
+  заново, а база и секреты должны принадлежать только вам;
+- пароли из `secrets/.env` применяются только при создании пользователей в
+  пустой базе, поэтому задайте их **до** первого запуска;
 - после первого запуска и создания пользователей поставьте
-  `SEED_DEFAULT_USERS=0`, чтобы при случайном удалении базы демо-пользователи
-  не создались снова с паролями из `.env`.
+  `SEED_DEFAULT_USERS=0`, чтобы при случайном удалении базы пользователи
+  не создались снова с этими паролями.
 
 ---
 
@@ -237,7 +260,8 @@ flask --app run.py seed-demo
 https://USERNAME.pythonanywhere.com
 ```
 
-Войдите с логином `admin` и паролем из `SEED_ADMIN_PASSWORD`.
+Войдите с логином `admin` и паролем из `secrets/.env` (`SEED_ADMIN_PASSWORD`).
+Если пароль не задавали, он записан в `instance/initial_passwords.txt`.
 
 ---
 
@@ -286,6 +310,8 @@ pip install -r requirements.txt
 mkdir -p ~/backups
 cp ~/autoparts-tracker/instance/autoparts.sqlite3 \
    ~/backups/autoparts-$(date +%F-%H%M).sqlite3
+cp -r ~/autoparts-tracker/secrets \
+   ~/backups/secrets-$(date +%F-%H%M)
 ls -lh ~/backups
 ```
 
@@ -312,11 +338,13 @@ ls -lh ~/backups
 
 - [ ] В корне проекта на PythonAnywhere есть `run.py`, `app/`, `requirements.txt`.
 - [ ] Создано виртуальное окружение, `pip install -r requirements.txt` прошёл.
-- [ ] Создан `.env` с абсолютным `DATABASE_PATH` и сильными паролями.
+- [ ] Создан `.env` с абсолютным `DATABASE_PATH`.
+- [ ] Создан `secrets/.env` с `SECRET_KEY` и сильными паролями.
+- [ ] `secrets/` и `.env` не попали в GitHub.
 - [ ] В Web указан правильный Source code и Virtualenv.
 - [ ] WSGI-файл содержит путь `/home/USERNAME/autoparts-tracker`.
 - [ ] Добавлено статическое правило `/static/`.
 - [ ] Нажата кнопка **Reload**.
 - [ ] Сайт открывается, вход работает, CSS загружается.
 - [ ] После первого запуска `SEED_DEFAULT_USERS=0`.
-- [ ] Сделан бэкап базы.
+- [ ] Сделан бэкап базы и папки `secrets/`.

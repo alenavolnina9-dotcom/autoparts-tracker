@@ -130,30 +130,32 @@
         </button>
       </form>
 
+      {% if config.DEMO_ACCESS and config.SEED_MANAGER_PASSWORD and config.SEED_ADMIN_PASSWORD %}
       <div class="demo-access">
         <div class="demo-access-head">
           <span class="eyebrow">Демо-доступ</span>
           <span>нажмите, чтобы подставить</span>
         </div>
         <div class="demo-grid">
-          <button type="button" class="demo-account" data-demo-user="manager" data-demo-password="manager123">
+          <button type="button" class="demo-account" data-demo-user="{{ config.SEED_MANAGER_USERNAME }}" data-demo-password="{{ config.SEED_MANAGER_PASSWORD }}">
             <span class="avatar avatar-sm">АС</span>
             <span class="demo-account-copy">
               <strong>Менеджер</strong>
-              <span>manager / manager123</span>
+              <span>{{ config.SEED_MANAGER_USERNAME }} / {{ config.SEED_MANAGER_PASSWORD }}</span>
             </span>
             {{ icon('chevron-right', 15) }}
           </button>
-          <button type="button" class="demo-account" data-demo-user="admin" data-demo-password="admin123">
+          <button type="button" class="demo-account" data-demo-user="{{ config.SEED_ADMIN_USERNAME }}" data-demo-password="{{ config.SEED_ADMIN_PASSWORD }}">
             <span class="avatar avatar-sm avatar-warm">АД</span>
             <span class="demo-account-copy">
               <strong>Администратор</strong>
-              <span>admin / admin123</span>
+              <span>{{ config.SEED_ADMIN_USERNAME }} / {{ config.SEED_ADMIN_PASSWORD }}</span>
             </span>
             {{ icon('chevron-right', 15) }}
           </button>
         </div>
       </div>
+      {% endif %}
 
       <p class="auth-legal">
         {{ icon('lock', 14) }} Доступ только для сотрудников магазина.

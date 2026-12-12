@@ -20,6 +20,8 @@ class AutoPartsAppTestCase(unittest.TestCase):
                 "DATABASE": self.database,
                 "SECRET_KEY": "test-secret",
                 "SEED_DEFAULT_USERS": True,
+                "SEED_ADMIN_PASSWORD": "admin123",
+                "SEED_MANAGER_PASSWORD": "manager123",
                 "CSRF_ENABLED": True,
             }
         )

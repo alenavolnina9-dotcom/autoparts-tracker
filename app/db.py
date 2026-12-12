@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import secrets
 import sqlite3
 from pathlib import Path
 
@@ -90,6 +91,22 @@ def run_migrations(database_path: str) -> None:
         connection.close()
 
 
+def _seed_password(username: str, configured: str) -> str:
+    """Возвращает пароль из secrets/.env или генерирует его при первом запуске."""
+    if configured:
+        return configured
+
+    password = secrets.token_urlsafe(12)
+    path = Path(current_app.config["DATABASE"]).parent / "initial_passwords.txt"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(f"{username}: {password}\n")
+    current_app.logger.warning(
+        "Пароль пользователя %s сгенерирован и сохранён в %s", username, path
+    )
+    return password
+
+
 def seed_defaults() -> None:
     db = get_db()
     count = db.execute("SELECT COUNT(*) AS n FROM users").fetchone()["n"]
@@ -100,9 +117,13 @@ def seed_defaults() -> None:
 
     now = utc_now_iso()
     admin_username = current_app.config["SEED_ADMIN_USERNAME"]
-    admin_password = current_app.config["SEED_ADMIN_PASSWORD"]
+    admin_password = _seed_password(
+        admin_username, current_app.config["SEED_ADMIN_PASSWORD"]
+    )
     manager_username = current_app.config["SEED_MANAGER_USERNAME"]
-    manager_password = current_app.config["SEED_MANAGER_PASSWORD"]
+    manager_password = _seed_password(
+        manager_username, current_app.config["SEED_MANAGER_PASSWORD"]
+    )
 
     db.execute(
         """
