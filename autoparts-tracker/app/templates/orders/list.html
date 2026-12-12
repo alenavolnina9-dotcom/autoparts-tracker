@@ -1,0 +1,262 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, status_badge, item_status_badge, empty_state with context %}
+{% block title %}{{ 'Ждут уведомления' if attention else ('Архив заказов' if archive_mode else 'Активные заказы') }}{% endblock %}
+{% block eyebrow %}Рабочая зона{% endblock %}
+{% block page_title %}{{ 'Ждут уведомления' if attention else ('Архив заказов' if archive_mode else 'Активные заказы') }}{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="page-lead">
+      {% if attention %}
+        Позиции в статусе «Поступило», по которым клиент ещё не получил сообщение.
+      {% elif archive_mode %}
+        Заказы старше 90 дней. Они доступны для просмотра и поиска, но не засоряют рабочую ленту.
+      {% else %}
+        Активные заказы магазина: несколько позиций, свои статусы и оплата по каждой.
+      {% endif %}
+    </p>
+  </div>
+  <a href="{{ url_for('orders.create') }}" class="btn btn-primary">
+    {{ icon('plus', 18) }} Новый заказ
+  </a>
+</div>
+
+{% if not attention and attention_nav and attention_nav.total %}
+  <a class="attention-banner" href="{{ url_for('orders.index', attention=1) }}">
+    <span class="attention-banner-icon">{{ icon('bell', 20) }}</span>
+    <span class="attention-banner-copy">
+      <strong>{{ attention_nav.total }} {{ attention_nav.total|plural('заказ ждёт', 'заказа ждут', 'заказов ждут') }} уведомления</strong>
+      <span>Клиент уже может забрать запчасть — отправьте сообщение из карточки.</span>
+    </span>
+    {% if attention_nav.overdue %}
+      <span class="badge badge-danger">{{ attention_nav.overdue }} просрочено</span>
+    {% endif %}
+    <span class="btn btn-soft btn-sm">Открыть список {{ icon('chevron-right', 15) }}</span>
+  </a>
+{% endif %}
+
+<section class="card orders-card">
+  <div class="orders-toolbar">
+    <div class="workspace-tabs" role="navigation" aria-label="Активные и архив">
+      <a href="{{ url_for('orders.index', q=query or None) }}"
+         class="workspace-tab workspace-tab-active {{ 'is-active' if not archive_mode and not attention }}">
+        {{ icon('orders', 15) }} Активные
+        <span>{{ nav_counts.active if nav_counts else counts.values()|sum }}</span>
+      </a>
+      <a href="{{ url_for('orders.index', tab='archive', q=query or None) }}"
+         class="workspace-tab workspace-tab-archive {{ 'is-active' if archive_mode }}">
+        {{ icon('archive', 15) }} Архив
+        <span>{{ nav_counts.archive if nav_counts else 0 }}</span>
+      </a>
+    </div>
+
+    <div class="status-tabs" role="navigation" aria-label="Фильтр по статусу заказа">
+      <a href="{{ url_for('orders.index', q=query or None, sort=sort, tab=tab if tab != 'active' else None, attention=1 if attention else None, item_status=item_status or None, date_from=date_from or None, date_to=date_to or None) }}"
+         class="status-tab {{ 'is-active' if not status }}">
+        Все
+        <span>{{ counts.values()|sum }}</span>
+      </a>
+      {% for value, label in statuses %}
+        <a href="{{ url_for('orders.index', status=value, q=query or None, sort=sort, tab=tab if tab != 'active' else None, attention=1 if attention else None, item_status=item_status or None, date_from=date_from or None, date_to=date_to or None) }}"
+           class="status-tab {{ 'is-active' if status == value }}">
+          <span class="status-dot {{ status_classes.get(value) }}"></span>
+          {{ label }}
+          <span>{{ counts.get(value, 0) }}</span>
+        </a>
+      {% endfor %}
+    </div>
+
+    <form method="get" action="{{ url_for('orders.index') }}" class="filter-form">
+      {% if attention %}<input type="hidden" name="attention" value="1">{% endif %}
+      {% if tab != 'active' %}<input type="hidden" name="tab" value="{{ tab }}">{% endif %}
+      {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+      <div class="search-field">
+        <span class="input-icon">{{ icon('search', 18) }}</span>
+        <input type="search" name="q" value="{{ query }}" placeholder="Телефон, имя, VIN, артикул, № заказа…"
+               aria-label="Поиск по заказам, включая архив">
+      </div>
+      <label class="select-field">
+        <span class="sr-only">Статус позиции</span>
+        <select name="item_status" aria-label="Статус позиции">
+          <option value="">Все позиции</option>
+          {% for value, label in item_statuses %}
+            <option value="{{ value }}" {{ 'selected' if item_status == value }}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        {{ icon('chevron-down', 15, 'select-arrow') }}
+      </label>
+      <label class="select-field">
+        <span class="sr-only">Сортировка</span>
+        <select name="sort" aria-label="Сортировка">
+          <option value="new" {{ 'selected' if sort == 'new' }}>Сначала новые</option>
+          <option value="old" {{ 'selected' if sort == 'old' }}>Сначала старые</option>
+          <option value="status" {{ 'selected' if sort == 'status' }}>По статусу</option>
+          <option value="expected" {{ 'selected' if sort == 'expected' }}>По сроку</option>
+        </select>
+        {{ icon('chevron-down', 15, 'select-arrow') }}
+      </label>
+      <label class="date-field">
+        <span class="sr-only">С даты</span>
+        <input type="date" name="date_from" value="{{ date_from }}" aria-label="Дата создания с">
+      </label>
+      <label class="date-field">
+        <span class="sr-only">По дату</span>
+        <input type="date" name="date_to" value="{{ date_to }}" aria-label="Дата создания по">
+      </label>
+      <button class="btn btn-dark btn-sm" type="submit">{{ icon('filter', 16) }} Применить</button>
+      {% if query or status or item_status or attention or date_from or date_to or archive_mode %}
+        <a href="{{ url_for('orders.index') }}" class="btn btn-ghost btn-sm">{{ icon('x', 15) }} Сбросить</a>
+      {% endif %}
+    </form>
+  </div>
+
+  <div class="orders-result-line">
+    <span>
+      {% if attention %}Требуют уведомления{% else %}Найдено{% endif %}:
+      <strong>{{ total }}</strong> {{ total|plural('заказ', 'заказа', 'заказов') }}
+    </span>
+    {% if query %}
+      <span class="search-scope-note">{{ icon('search', 14) }} Поиск по всем заказам, включая архив</span>
+    {% endif %}
+    {% if attention %}
+      <a href="{{ url_for('orders.index') }}" class="link-muted">{{ icon('arrow-left', 14) }} Ко всем заказам</a>
+    {% endif %}
+  </div>
+
+  {% if orders %}
+    <div class="order-groups">
+      {% for year in groups %}
+        <details class="order-group" open>
+          <summary class="order-group-head">
+            <span class="order-group-chevron">{{ icon('chevron-down', 16) }}</span>
+            <span class="order-group-year">{{ year.year }}</span>
+            <span class="order-group-count">{{ year.count }} {{ year.count|plural('заказ', 'заказа', 'заказов') }}</span>
+          </summary>
+          <div class="order-months">
+            {% for month in year.months %}
+              <details class="order-month" open>
+                <summary class="order-month-head">
+                  <span class="order-group-chevron">{{ icon('chevron-down', 14) }}</span>
+                  <span class="order-month-name">{{ month.label }}</span>
+                  <span class="order-group-count">{{ month.count }}</span>
+                </summary>
+                <div class="table-wrap orders-table-wrap">
+                  <table class="data-table orders-table orders-table-items">
+                    <thead>
+                      <tr>
+                        <th class="col-order">Заказ</th>
+                        <th>Клиент</th>
+                        <th>Позиции</th>
+                        <th>Статус заказа</th>
+                        <th class="align-right">Сумма / оплата</th>
+                        <th class="hide-lg">Срок</th>
+                        <th class="actions-col"><span class="sr-only">Действия</span></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {% for order in month.orders %}
+                        <tr data-href="{{ url_for('orders.detail', order_id=order.id) }}"
+                            class="{{ 'row-attention' if order.awaiting_notification else '' }} {{ 'row-archived' if order.is_archived else '' }}">
+                          <td data-label="Заказ">
+                            <a href="{{ url_for('orders.detail', order_id=order.id) }}" class="order-number">#{{ order.id }}</a>
+                            <span class="cell-sub">{{ order.created_at|dt('%d.%m.%Y, %H:%M') }}</span>
+                            <span class="cell-sub cell-author">{{ order.creator_name }}</span>
+                            {% if order.is_archived and not archive_mode %}
+                              <span class="cell-flag cell-flag-muted">{{ icon('archive', 11) }} архивный</span>
+                            {% endif %}
+                          </td>
+                          <td data-label="Клиент">
+                            {% if order.client_id %}
+                              <a href="{{ url_for('clients.detail', client_id=order.client_id) }}" class="cell-strong table-link" onclick="event.stopPropagation()">{{ order.client_name or 'Без имени' }}</a>
+                            {% else %}
+                              <span class="cell-strong">{{ order.client_name or 'Без имени' }}</span>
+                            {% endif %}
+                            <a href="tel:{{ order.client_phone }}" class="cell-sub cell-phone" onclick="event.stopPropagation()">{{ order.client_phone|phone }}</a>
+                            {% if order.vehicle_vin or order.vehicle_body %}
+                              <span class="cell-sub">{{ order.vehicle_vin or order.vehicle_body }}</span>
+                            {% endif %}
+                            {% if order.awaiting_notification %}
+                              <span class="cell-flag {{ 'is-overdue' if order.is_overdue }}">
+                                {{ icon('bell', 12) }} {{ 'Просрочено' if order.is_overdue else 'Не уведомлён' }}
+                              </span>
+                            {% endif %}
+                          </td>
+                          <td data-label="Позиции">
+                            <div class="item-chip-list">
+                              {% for item in order['items'] %}
+                                <span class="item-chip item-status-{{ item.status }}" title="{{ item.part_name or 'Позиция' }}{% if item.part_article %} · {{ item.part_article }}{% endif %}">
+                                  <span class="item-chip-dot"></span>
+                                  <span class="item-chip-name">{{ item.part_name or 'Без названия' }}</span>
+                                  <span class="item-chip-qty">{{ item.quantity }} шт.</span>
+                                </span>
+                              {% endfor %}
+                            </div>
+                            <span class="cell-sub">{{ order.item_count }} {{ order.item_count|plural('позиция', 'позиции', 'позиций') }} · {{ order.total_quantity }} шт.</span>
+                          </td>
+                          <td data-label="Статус">{{ status_badge(order.status) }}</td>
+                          <td data-label="Сумма" class="align-right nowrap">
+                            <span class="cell-strong">{{ order.total_sum|money }}</span>
+                            <span class="cell-sub">Оплачено: {{ order.paid_amount|money }}</span>
+                            {% if order.is_fully_paid %}
+                              <span class="payment-flag is-paid">{{ icon('check', 11) }} оплачен</span>
+                            {% elif order.debt > 0 %}
+                              <span class="payment-flag is-debt">Долг: {{ order.debt|money }}</span>
+                            {% endif %}
+                          </td>
+                          <td data-label="Срок" class="hide-lg nowrap">
+                            {% if order.expected_date %}
+                              <span class="cell-strong">{{ order.expected_date|date_ru }}</span>
+                            {% else %}
+                              <span class="cell-muted">—</span>
+                            {% endif %}
+                          </td>
+                          <td class="actions-col">
+                            <div class="row-actions">
+                              <form method="post" action="{{ url_for('orders.change_status', order_id=order.id) }}" class="quick-status-form" onclick="event.stopPropagation()">
+                                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="next" value="{{ request.full_path }}">
+                                <label class="quick-status-wrap">
+                                  <span class="sr-only">Изменить статус всех позиций заказа №{{ order.id }}</span>
+                                  <select name="status" class="quick-status-select" data-quick-status title="Применить ко всем позициям">
+                                    {% for value, label in item_statuses %}
+                                      <option value="{{ value }}" {{ 'selected' if order.status == value }}>{{ label }}</option>
+                                    {% endfor %}
+                                  </select>
+                                  {{ icon('chevron-down', 14, 'quick-status-arrow') }}
+                                </label>
+                                <button type="submit" class="quick-status-btn" title="Применить статус ко всем позициям" aria-label="Применить статус ко всем позициям">
+                                  {{ icon('check', 15) }}
+                                </button>
+                              </form>
+                              <a href="{{ url_for('orders.detail', order_id=order.id) }}" class="icon-btn icon-btn-sm" title="Открыть заказ" aria-label="Открыть заказ №{{ order.id }}">
+                                {{ icon('chevron-right', 18) }}
+                              </a>
+                            </div>
+                          </td>
+                        </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            {% endfor %}
+          </div>
+        </details>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="orders-empty">
+      {% if attention %}
+        {{ empty_state('check', 'Очередь уведомлений пуста', 'Все клиенты по поступившим позициям уже получили сообщения.', url_for('orders.index'), 'Перейти к заказам') }}
+      {% elif query or status or item_status or date_from or date_to %}
+        {{ empty_state('search', 'Ничего не найдено', 'Попробуйте изменить запрос или сбросить фильтры. Поиск выполняется и по архиву.', url_for('orders.index'), 'Сбросить фильтры') }}
+      {% elif archive_mode %}
+        {{ empty_state('archive', 'Архив пока пуст', 'Заказы старше 90 дней будут автоматически попадать сюда.', url_for('orders.index'), 'К активным заказам') }}
+      {% else %}
+        {{ empty_state('box', 'Заказов пока нет', 'Создайте первый заказ, чтобы начать работу.', url_for('orders.create'), 'Создать заказ') }}
+      {% endif %}
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, field_error with context %}
+{% block title %}Уведомления{% endblock %}
+{% block eyebrow %}Администрирование{% endblock %}
+{% block page_title %}Уведомления{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="page-lead">Настройте канал, текст сообщения и напоминание для менеджеров.</p>
+  </div>
+</div>
+
+<div class="settings-layout">
+  <form method="post" class="card settings-form">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+
+    <section class="form-section">
+      <div class="form-section-head">
+        <span class="form-step">01</span>
+        <div><h3>Канал отправки</h3><p>Куда отправлять сообщение клиенту</p></div>
+      </div>
+      <div class="channel-grid {{ 'has-error' if errors.get('notification_channel') }}">
+        <label class="channel-option">
+          <input type="radio" name="notification_channel" value="sms"
+                 {{ 'checked' if settings.get('notification_channel') == 'sms' }}>
+          <span class="channel-card">
+            <span class="channel-icon">{{ icon('phone', 21) }}</span>
+            <span class="channel-copy">
+              <strong>SMS</strong>
+              <span>Сообщение на телефон клиента</span>
+            </span>
+            <span class="channel-radio"></span>
+          </span>
+        </label>
+        <label class="channel-option">
+          <input type="radio" name="notification_channel" value="max"
+                 {{ 'checked' if settings.get('notification_channel') == 'max' }}>
+          <span class="channel-card">
+            <span class="channel-icon channel-icon-max">{{ icon('message', 21) }}</span>
+            <span class="channel-copy">
+              <strong>MAX</strong>
+              <span>Сообщение в мессенджер</span>
+            </span>
+            <span class="channel-radio"></span>
+          </span>
+        </label>
+      </div>
+      {{ field_error(errors, 'notification_channel') }}
+    </section>
+
+    <section class="form-section">
+      <div class="form-section-head">
+        <span class="form-step">02</span>
+        <div><h3>Шаблон сообщения</h3><p>Подставляйте данные заказа автоматически</p></div>
+      </div>
+      <div class="field {{ 'has-error' if errors.get('notification_template') }}">
+        <label for="notification_template">Текст уведомления</label>
+        <textarea id="notification_template" name="notification_template" rows="6" maxlength="1000"
+                  data-template-input required>{{ settings.get('notification_template', '') }}</textarea>
+        <div class="textarea-foot">
+          <span class="field-hint">До 1 000 символов</span>
+          <span class="char-count" data-template-count>0 / 1000</span>
+        </div>
+        {{ field_error(errors, 'notification_template') }}
+      </div>
+      <div class="token-row">
+        <span>Вставить:</span>
+        <button type="button" class="token-chip" data-template-token="{client_name}">{client_name}</button>
+        <button type="button" class="token-chip" data-template-token="{part_name}">{part_name}</button>
+        <button type="button" class="token-chip" data-template-token="{article}">{article}</button>
+        <button type="button" class="token-chip" data-template-token="{order_id}">{order_id}</button>
+        <button type="button" class="token-chip" data-template-token="{store_name}">{store_name}</button>
+        <button type="button" class="token-chip" data-template-token="{store_phone}">{store_phone}</button>
+      </div>
+    </section>
+
+    <section class="form-section">
+      <div class="form-section-head">
+        <span class="form-step">03</span>
+        <div><h3>Контроль</h3><p>Когда напоминать менеджеру</p></div>
+      </div>
+      <div class="form-grid">
+        <div class="field {{ 'has-error' if errors.get('notification_reminder_hours') }}">
+          <label for="notification_reminder_hours">Напомнить, если клиент не уведомлён дольше</label>
+          <div class="input-suffix-wrap input-suffix-right">
+            <input id="notification_reminder_hours" name="notification_reminder_hours" type="number"
+                   min="1" max="168" step="1"
+                   value="{{ settings.get('notification_reminder_hours', '2') }}" required>
+            <span class="input-suffix">часов</span>
+          </div>
+          <span class="field-hint">Заказ подсветится в списке и появится в блоке «Требуют внимания».</span>
+          {{ field_error(errors, 'notification_reminder_hours') }}
+        </div>
+        <div class="field {{ 'has-error' if errors.get('store_name') }}">
+          <label for="store_name">Название магазина</label>
+          <input id="store_name" name="store_name" type="text" maxlength="80"
+                 value="{{ settings.get('store_name', '') }}" required>
+          <span class="field-hint">Используется в шаблоне и интерфейсе.</span>
+          {{ field_error(errors, 'store_name') }}
+        </div>
+        <div class="field">
+          <label for="store_phone">Телефон магазина</label>
+          <input id="store_phone" name="store_phone" type="tel" maxlength="40"
+                 value="{{ settings.get('store_phone', '') }}" placeholder="+7 (495) 120-45-45">
+          <span class="field-hint">Можно вставить в сообщение как {store_phone}.</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="form-actions">
+      <a href="{{ url_for('dashboard.index') }}" class="btn btn-ghost">Отмена</a>
+      <button type="submit" class="btn btn-primary">{{ icon('save', 17) }} Сохранить настройки</button>
+    </div>
+  </form>
+
+  <aside class="settings-aside">
+    <div class="card preview-message-card">
+      <div class="preview-phone-top">
+        <span class="preview-app-dot"></span>
+        <span>Предпросмотр сообщения</span>
+        <span class="preview-channel">{{ 'SMS' if settings.get('notification_channel') == 'sms' else 'MAX' }}</span>
+      </div>
+      <div class="chat-bubble" data-message-preview>{{ preview_message }}</div>
+      <div class="chat-meta">{{ settings.get('store_name', 'АвтоДеталь') }} · сейчас</div>
+    </div>
+
+    <div class="card provider-card">
+      <div class="card-head">
+        <div><span class="eyebrow">Провайдеры</span><h2>Подключение</h2></div>
+      </div>
+      <div class="provider-row">
+        <span class="provider-icon">{{ icon('phone', 17) }}</span>
+        <div><strong>SMS</strong><span>Режим: {{ provider_info.get('SMS') }}</span></div>
+        <span class="mode-badge {{ 'mode-live' if provider_info.get('SMS') == 'webhook' else 'mode-test' }}">{{ 'API' if provider_info.get('SMS') == 'webhook' else 'тест' }}</span>
+      </div>
+      <div class="provider-row">
+        <span class="provider-icon provider-icon-max">{{ icon('message', 17) }}</span>
+        <div><strong>MAX</strong><span>Режим: {{ provider_info.get('MAX') }}</span></div>
+        <span class="mode-badge {{ 'mode-live' if provider_info.get('MAX') == 'webhook' else 'mode-test' }}">{{ 'API' if provider_info.get('MAX') == 'webhook' else 'тест' }}</span>
+      </div>
+      <p class="provider-note">
+        API-ключи задаются только через переменные окружения в файле <code>.env</code>.
+        В тестовом режиме сообщения выводятся в консоль сервера и считаются отправленными.
+      </p>
+    </div>
+
+    <div class="card tip-card">
+      <span class="tip-icon">{{ icon('spark', 20) }}</span>
+      <div>
+        <h3>Как это работает</h3>
+        <p>При переводе заказа в «Прибыл» сообщение уходит автоматически. Если отправка не удалась, в карточке заказа появится ошибка и кнопка повторной отправки.</p>
+      </div>
+    </div>
+  </aside>
+</div>
+{% endblock %}

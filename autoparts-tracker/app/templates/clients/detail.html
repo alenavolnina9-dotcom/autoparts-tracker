@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, status_badge, avatar, empty_state with context %}
+{% block title %}{{ client.full_name }}{% endblock %}
+{% block eyebrow %}Клиенты{% endblock %}
+{% block page_title %}Карточка клиента{% endblock %}
+
+{% block content %}
+<a href="{{ url_for('clients.index') }}" class="back-link">
+  {{ icon('arrow-left', 16) }} К списку клиентов
+</a>
+
+<section class="client-hero">
+  <div class="client-hero-main">
+    {{ avatar(client.full_name, 'avatar-xl') }}
+    <div>
+      <h2 class="client-hero-name">{{ client.full_name }}</h2>
+      <div class="client-hero-meta">
+        <a href="tel:{{ client.phone }}" class="phone-link">{{ client.phone|phone }}</a>
+        {% if client.vin %}<span class="dot-sep"></span><span class="mono">{{ client.vin }}</span>{% endif %}
+        {% if client.car_body %}<span class="dot-sep"></span><span>{{ client.car_body }}</span>{% endif %}
+      </div>
+      <span class="cell-sub">В базе с {{ client.created_at|date_ru }}</span>
+    </div>
+  </div>
+  <div class="client-hero-side">
+    <a href="{{ url_for('clients.edit', client_id=client.id) }}" class="btn btn-soft btn-sm">{{ icon('edit', 15) }} Изменить</a>
+    <a href="{{ url_for('orders.create', client_id=client.id) }}" class="btn btn-primary btn-sm">{{ icon('plus', 16) }} Новый заказ</a>
+  </div>
+</section>
+
+<div class="metric-grid client-metrics">
+  <div class="metric-card">
+    <span class="metric-icon metric-icon-green">{{ icon('orders', 20) }}</span>
+    <span class="metric-value">{{ client.stats.orders_count }}</span>
+    <span class="metric-label">Всего заказов</span>
+  </div>
+  <div class="metric-card">
+    <span class="metric-icon metric-icon-neutral">{{ icon('archive', 20) }}</span>
+    <span class="metric-value">{{ client.stats.orders_sum|money }}</span>
+    <span class="metric-label">Сумма заказов</span>
+  </div>
+  <div class="metric-card {{ 'metric-card-alert' if client.stats.debt_sum > 0 }}">
+    <span class="metric-icon metric-icon-orange">{{ icon('clock', 20) }}</span>
+    <span class="metric-value">{{ client.stats.debt_sum|money }}</span>
+    <span class="metric-label">Задолженность</span>
+  </div>
+  <div class="metric-card">
+    <span class="metric-icon metric-icon-blue">{{ icon('calendar', 20) }}</span>
+    <span class="metric-value metric-value-sm">{{ client.stats.last_order_at|date_ru if client.stats.last_order_at else '—' }}</span>
+    <span class="metric-label">Последний заказ</span>
+  </div>
+</div>
+
+<div class="client-layout">
+  <div class="client-main">
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <span class="eyebrow">История</span>
+          <h2>Заказы клиента</h2>
+        </div>
+        <span class="card-counter">{{ client.orders|length }}</span>
+      </div>
+      {% if client.orders %}
+        <div class="table-wrap">
+          <table class="data-table compact-table client-orders-table">
+            <thead>
+              <tr>
+                <th>Заказ</th>
+                <th>Позиции</th>
+                <th>Статус</th>
+                <th class="align-right">Сумма / долг</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for order in client.orders %}
+                <tr data-href="{{ url_for('orders.detail', order_id=order.id) }}">
+                  <td>
+                    <a href="{{ url_for('orders.detail', order_id=order.id) }}" class="order-number">#{{ order.id }}</a>
+                    <span class="cell-sub">{{ order.created_at|dt('%d.%m.%Y') }}</span>
+                  </td>
+                  <td>
+                    <span class="cell-strong">{{ order.parts_summary or 'Без позиций' }}</span>
+                    <span class="cell-sub">{{ order.item_count }} {{ order.item_count|plural('позиция', 'позиции', 'позиций') }}</span>
+                  </td>
+                  <td>{{ status_badge(order.status) }}</td>
+                  <td class="align-right nowrap">
+                    <span class="cell-strong">{{ order.total_sum|money }}</span>
+                    {% if order.debt > 0 %}
+                      <span class="payment-flag is-debt">Долг: {{ order.debt|money }}</span>
+                    {% elif order.is_fully_paid %}
+                      <span class="payment-flag is-paid">{{ icon('check', 11) }} оплачен</span>
+                    {% endif %}
+                  </td>
+                  <td class="actions-col">
+                    <a href="{{ url_for('orders.detail', order_id=order.id) }}" class="icon-btn icon-btn-sm" aria-label="Открыть заказ №{{ order.id }}">{{ icon('chevron-right', 17) }}</a>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state">
+          <span class="empty-icon">{{ icon('box', 26) }}</span>
+          <h3>Заказов ещё нет</h3>
+          <p>Создайте заказ для этого клиента — он появится в истории.</p>
+          <a href="{{ url_for('orders.create') }}" class="btn btn-primary btn-sm">Создать заказ</a>
+        </div>
+      {% endif %}
+    </section>
+  </div>
+
+  <aside class="client-aside">
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <span class="eyebrow">Профиль</span>
+          <h2>Контакты</h2>
+        </div>
+      </div>
+      <dl class="detail-list">
+        <div><dt>Имя</dt><dd>{{ client.full_name }}</dd></div>
+        <div>
+          <dt>Телефон</dt>
+          <dd class="phone-actions">
+            <a href="tel:{{ client.phone }}" class="phone-link">{{ client.phone|phone }}</a>
+            <button type="button" class="mini-action" data-copy="{{ client.phone|phone }}" data-copy-label="Телефон скопирован" title="Копировать телефон" aria-label="Копировать телефон">{{ icon('copy', 14) }}</button>
+          </dd>
+        </div>
+        <div><dt>VIN</dt><dd class="mono">{{ client.vin or '—' }}</dd></div>
+        <div><dt>Кузов / модель</dt><dd>{{ client.car_body or '—' }}</dd></div>
+        {% if client.note %}<div><dt>Заметка</dt><dd>{{ client.note }}</dd></div>{% endif %}
+      </dl>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <span class="eyebrow">Гараж</span>
+          <h2>Автомобили</h2>
+        </div>
+        <span class="card-counter">{{ client.cars|length }}</span>
+      </div>
+      {% if client.cars %}
+        <div class="client-car-list">
+          {% for car in client.cars %}
+            <div class="client-car">
+              <span class="client-car-icon">{{ icon('truck', 18) }}</span>
+              <div class="client-car-copy">
+                <strong>{{ car.model or car.car_body or 'Автомобиль' }}</strong>
+                <span class="mono">{{ car.vin or 'VIN не указан' }}</span>
+                {% if car.car_body and car.model %}<span>{{ car.car_body }}</span>{% endif %}
+              </div>
+              <div class="client-car-actions">
+                <a href="{{ url_for('orders.create', client_id=client.id, car_id=car.id) }}"
+                   class="mini-action" title="Создать заказ на этот автомобиль"
+                   aria-label="Создать заказ на {{ car.model or car.car_body or 'этот автомобиль' }}">
+                  {{ icon('plus', 14) }}
+                </a>
+                <form method="post" action="{{ url_for('clients.delete_car', client_id=client.id, car_id=car.id) }}">
+                  <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="mini-action" title="Удалить автомобиль" aria-label="Удалить автомобиль" data-confirm="Удалить автомобиль из карточки?">{{ icon('x', 14) }}</button>
+                </form>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted-text">Автомобили пока не добавлены.</p>
+      {% endif %}
+      <form method="post" action="{{ url_for('clients.add_car', client_id=client.id) }}" class="client-car-form">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+          <label for="car_model">Марка / модель</label>
+          <input id="car_model" name="model" type="text" maxlength="120" placeholder="Например, Toyota Camry">
+        </div>
+        <div class="field">
+          <label for="car_vin">VIN</label>
+          <input id="car_vin" name="vin" type="text" maxlength="40" placeholder="17 символов" autocapitalize="characters">
+        </div>
+        <div class="field">
+          <label for="car_body">Кузов</label>
+          <input id="car_body" name="car_body" type="text" maxlength="80" placeholder="Номер кузова">
+        </div>
+        <button type="submit" class="btn btn-soft btn-block">{{ icon('plus', 15) }} Добавить автомобиль</button>
+      </form>
+    </section>
+  </aside>
+</div>
+{% endblock %}

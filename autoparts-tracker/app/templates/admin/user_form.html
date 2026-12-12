@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, avatar, field_error with context %}
+{% block title %}{{ 'Новый сотрудник' if mode == 'create' else 'Редактирование сотрудника' }}{% endblock %}
+{% block eyebrow %}Администрирование{% endblock %}
+{% block page_title %}{{ 'Новый сотрудник' if mode == 'create' else 'Сотрудник' }}{% endblock %}
+
+{% block content %}
+<a href="{{ url_for('admin.users') }}" class="back-link">{{ icon('arrow-left', 16) }} К списку сотрудников</a>
+
+<div class="form-page-head">
+  <div>
+    <h2>{{ 'Добавить сотрудника' if mode == 'create' else user.full_name }}</h2>
+    <p class="page-lead">
+      {% if mode == 'create' %}
+        Создайте учётную запись и передайте сотруднику логин с паролем.
+      {% else %}
+        @{{ user.username }} · {{ 'последний вход ' ~ (user.last_login_at|dt) if user.last_login_at else 'ещё не входил' }}
+      {% endif %}
+    </p>
+  </div>
+  {% if user %}{{ avatar(user.full_name, 'avatar-lg') }}{% endif %}
+</div>
+
+{% if errors.get('form') %}
+  <div class="form-alert">
+    <span class="form-alert-icon">{{ icon('alert', 20) }}</span>
+    <div><strong>Не удалось сохранить</strong><p>{{ errors.get('form') }}</p></div>
+  </div>
+{% endif %}
+
+<div class="narrow-form-layout">
+  <form method="post" class="card admin-form"
+        action="{{ url_for('admin.user_edit', user_id=user.id) if user else url_for('admin.user_create') }}">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+
+    <section class="form-section">
+      <div class="form-section-head">
+        <span class="form-step">01</span>
+        <div><h3>Учётная запись</h3><p>Данные для входа сотрудника</p></div>
+      </div>
+      <div class="form-grid">
+        <div class="field {{ 'has-error' if errors.get('username') }}">
+          <label for="username">Логин</label>
+          {% if user %}
+            <input id="username" type="text" value="{{ user.username }}" disabled>
+            <span class="field-hint">Логин изменить нельзя.</span>
+          {% else %}
+            <input id="username" name="username" type="text" required minlength="3" maxlength="32"
+                   value="{{ form.get('username', '') }}" placeholder="Например, ivan.petrov"
+                   autocomplete="off">
+            <span class="field-hint">Латиница, цифры, точка, дефис или подчёркивание.</span>
+          {% endif %}
+          {{ field_error(errors, 'username') }}
+        </div>
+        <div class="field">
+          <label for="full_name">Имя сотрудника</label>
+          <input id="full_name" name="full_name" type="text" required maxlength="120"
+                 value="{{ form.get('full_name', '') }}" placeholder="Например, Иван Петров">
+          {{ field_error(errors, 'full_name') }}
+        </div>
+      </div>
+    </section>
+
+    <section class="form-section">
+      <div class="form-section-head">
+        <span class="form-step">02</span>
+        <div><h3>Доступ</h3><p>Роль и пароль</p></div>
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label for="role">Роль</label>
+          <label class="select-field select-field-block">
+            <select id="role" name="role">
+              <option value="manager" {{ 'selected' if form.get('role', 'manager') == 'manager' }}>Менеджер</option>
+              <option value="admin" {{ 'selected' if form.get('role') == 'admin' }}>Администратор</option>
+            </select>
+            {{ icon('chevron-down', 15, 'select-arrow') }}
+          </label>
+          <span class="field-hint">Администратор управляет сотрудниками и настройками.</span>
+        </div>
+        <div class="field">
+          <label for="password">{{ 'Новый пароль' if user else 'Пароль' }} {% if not user %}<span class="required">*</span>{% endif %}</label>
+          <input id="password" name="password" type="password" {{ 'required' if not user }}
+                 minlength="8" autocomplete="new-password"
+                 placeholder="{{ 'Оставьте пустым, чтобы не менять' if user else 'Минимум 8 символов' }}">
+          <span class="field-hint">Не менее 8 символов.</span>
+          {{ field_error(errors, 'password') }}
+        </div>
+      </div>
+      {% if user %}
+        <label class="switch-row">
+          <input type="checkbox" name="is_active" value="1" {{ 'checked' if active_checked }}>
+          <span class="switch"></span>
+          <span><strong>Учётная запись активна</strong><small>Отключённый сотрудник не сможет войти в систему.</small></span>
+        </label>
+      {% endif %}
+    </section>
+
+    <div class="form-actions">
+      <a href="{{ url_for('admin.users') }}" class="btn btn-ghost">Отмена</a>
+      <button type="submit" class="btn btn-primary">{{ icon('save', 17) }} {{ 'Создать сотрудника' if mode == 'create' else 'Сохранить изменения' }}</button>
+    </div>
+  </form>
+
+  <aside class="admin-form-aside">
+    <div class="card tip-card">
+      <span class="tip-icon">{{ icon('lock', 20) }}</span>
+      <div>
+        <h3>Пароль и доступ</h3>
+        <p>{{ 'Сотрудник сможет войти сразу после создания.' if mode == 'create' else 'Задайте новый пароль, если сотрудник его забыл. Старый перестанет действовать.' }}</p>
+      </div>
+    </div>
+    {% if user %}
+      <div class="card user-facts">
+        <span class="eyebrow">Сотрудник</span>
+        <div class="user-fact-row"><span>Логин</span><strong>@{{ user.username }}</strong></div>
+        <div class="user-fact-row"><span>Создан</span><strong>{{ user.created_at|dt('%d.%m.%Y') }}</strong></div>
+        <div class="user-fact-row"><span>Последний вход</span><strong>{{ user.last_login_at|dt if user.last_login_at else '—' }}</strong></div>
+      </div>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

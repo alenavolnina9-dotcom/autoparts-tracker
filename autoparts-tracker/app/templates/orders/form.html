@@ -1,0 +1,317 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, status_badge, field_error with context %}
+{% block title %}{{ 'Новый заказ' if mode == 'create' else 'Редактирование заказа' }}{% endblock %}
+{% block eyebrow %}Заказы{% endblock %}
+{% block page_title %}{{ 'Новый заказ' if mode == 'create' else 'Редактирование заказа' }}{% endblock %}
+
+{% block content %}
+<div class="form-page-head">
+  <div>
+    <a href="{{ url_for('orders.detail', order_id=order.id) if order else url_for('orders.index') }}" class="back-link">
+      {{ icon('arrow-left', 16) }} {{ 'К карточке заказа' if order else 'К списку заказов' }}
+    </a>
+    <div class="form-title-line">
+      <h2>{{ 'Оформить новый заказ' if mode == 'create' else 'Заказ №' ~ order.id }}</h2>
+      {% if order %}{{ status_badge(order.status) }}{% endif %}
+    </div>
+    <p class="page-lead">
+      {{ 'Выберите клиента из базы или добавьте нового, затем укажите позиции заказа.' if mode == 'create' else 'Измените данные, позиции и оплату. История статусов сохраняется отдельно.' }}
+    </p>
+  </div>
+</div>
+
+{% if errors %}
+  <div class="form-alert">
+    <span class="form-alert-icon">{{ icon('alert', 20) }}</span>
+    <div>
+      <strong>Проверьте заполнение формы</strong>
+      <p>Некоторые поля заполнены некорректно. Исправьте отмеченные поля и сохраните заказ снова.</p>
+    </div>
+  </div>
+{% endif %}
+
+<div class="form-layout">
+  <form method="post" class="card order-form" novalidate
+        action="{{ url_for('orders.edit', order_id=order.id) if order else url_for('orders.create') }}">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+
+    <section class="form-section">
+      <div class="form-section-head">
+        <span class="form-step">01</span>
+        <div>
+          <h3>Клиент</h3>
+          <p>Выберите из базы или заполните нового</p>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="client_id">Клиент из базы</label>
+        <label class="select-field select-field-block">
+          <select id="client_id" name="client_id" data-client-select>
+            <option value="">— Новый клиент —</option>
+            {% for client in clients %}
+              <option value="{{ client.id }}"
+                      data-phone="{{ client.phone }}"
+                      data-name="{{ client.full_name }}"
+                      data-vin="{{ client.vin }}"
+                      data-body="{{ client.car_body }}"
+                      {{ 'selected' if (form.get('client_id') or '')|string == client.id|string }}>
+                {{ client.full_name }} · {{ client.phone|phone }}
+              </option>
+            {% endfor %}
+          </select>
+          {{ icon('chevron-down', 15, 'select-arrow') }}
+        </label>
+        <span class="field-hint">При выборе клиента телефон, имя и основной автомобиль заполнятся автоматически.</span>
+      </div>
+
+      <div class="field {{ 'has-error' if errors.get('client_car_id') }}">
+        <label for="client_car_id">Автомобиль из гаража</label>
+        <label class="select-field select-field-block">
+          <select id="client_car_id" name="client_car_id" data-client-car-select
+                  data-selected-car="{{ form.get('client_car_id', '') }}">
+            <option value="">— Без автомобиля —</option>
+          </select>
+          {{ icon('chevron-down', 15, 'select-arrow') }}
+        </label>
+        <span class="field-hint" data-car-hint>Выберите клиента, чтобы увидеть его автомобили.</span>
+        {{ field_error(errors, 'client_car_id') }}
+      </div>
+
+      <div class="form-grid">
+        <div class="field {{ 'has-error' if errors.get('client_phone') }}">
+          <label for="client_phone">Телефон <span class="required">*</span></label>
+          <div class="input-wrap">
+            <span class="input-icon">{{ icon('phone', 18) }}</span>
+            <input id="client_phone" name="client_phone" type="tel" inputmode="tel"
+                   value="{{ form.get('client_phone', '') }}" placeholder="+7 (999) 123-45-67"
+                   autocomplete="tel" required data-client-phone>
+          </div>
+          <span class="field-hint">Российский или международный номер. Используется для SMS/MAX.</span>
+          {{ field_error(errors, 'client_phone') }}
+        </div>
+        <div class="field">
+          <label for="client_name">Имя клиента</label>
+          <input id="client_name" name="client_name" type="text" maxlength="120"
+                 value="{{ form.get('client_name', '') }}" placeholder="Например, Иван Петров"
+                 autocomplete="name" data-client-name>
+          <span class="field-hint">Необязательно, но удобно для поиска и сообщения.</span>
+        </div>
+        <div class="field">
+          <label for="vehicle_vin">VIN автомобиля</label>
+          <input id="vehicle_vin" name="vehicle_vin" type="text" maxlength="40"
+                 value="{{ form.get('vehicle_vin', '') }}" placeholder="17 символов"
+                 autocapitalize="characters" data-client-vin>
+        </div>
+        <div class="field">
+          <label for="vehicle_body">Номер кузова / модель</label>
+          <input id="vehicle_body" name="vehicle_body" type="text" maxlength="80"
+                 value="{{ form.get('vehicle_body', '') }}" placeholder="Например, XW8ZZZ61Z..."
+                 data-client-body>
+        </div>
+      </div>
+    </section>
+
+    <section class="form-section">
+      <div class="form-section-head">
+        <span class="form-step">02</span>
+        <div>
+          <h3>Позиции заказа</h3>
+          <p>Можно добавить несколько запчастей в один заказ</p>
+        </div>
+      </div>
+
+      <div class="item-editor" data-items>
+        <div class="item-editor-head">
+          <span>Название и артикул</span>
+          <span>Кол-во</span>
+          <span>Цена</span>
+          <span>Сумма</span>
+          <span></span>
+        </div>
+        <div class="item-rows" data-item-rows>
+          {% for item in form_items %}
+            <div class="item-row" data-item-row>
+              <input type="hidden" name="item_id" value="{{ item.get('id') or '' }}">
+              <input type="hidden" name="item_note" value="{{ item.get('note') or '' }}">
+              <div class="item-field-main">
+                <input name="item_part_name" type="text" maxlength="200"
+                       value="{{ item.get('part_name') or '' }}" placeholder="Название запчасти"
+                       aria-label="Название запчасти {{ loop.index }}">
+                <input name="item_part_article" type="text" maxlength="80"
+                       value="{{ item.get('part_article') or '' }}" placeholder="Артикул"
+                       aria-label="Артикул запчасти {{ loop.index }}">
+                {{ field_error(errors, 'item_part_name_' ~ loop.index0) }}
+              </div>
+              <div class="item-field-qty">
+                <input name="item_quantity" type="number" min="1" max="9999" step="1"
+                       value="{{ item.get('quantity') or 1 }}" aria-label="Количество {{ loop.index }}"
+                       data-item-qty>
+                {{ field_error(errors, 'item_quantity_' ~ loop.index0) }}
+              </div>
+              <div class="item-field-price">
+                <div class="input-suffix-wrap">
+                  <input name="item_price" type="text" inputmode="decimal"
+                         value="{{ item.get('price') if item.get('price') is not none else '0' }}"
+                         placeholder="0" aria-label="Цена {{ loop.index }}" data-item-price>
+                  <span class="input-suffix">₽</span>
+                </div>
+                {{ field_error(errors, 'item_price_' ~ loop.index0) }}
+              </div>
+              <div class="item-field-total">
+                {% set row_price = (item.get('price') or 0)|float %}
+                {% set row_qty = (item.get('quantity') or 1)|int %}
+                {% set row_total = item.get('line_total') %}
+                <span data-item-total>{{ (row_total if row_total else row_price * row_qty)|money }}</span>
+              </div>
+              <button type="button" class="item-remove" data-item-remove title="Удалить позицию" aria-label="Удалить позицию">
+                {{ icon('x', 16) }}
+              </button>
+            </div>
+          {% endfor %}
+        </div>
+        <button type="button" class="btn btn-soft btn-sm item-add" data-add-item>
+          {{ icon('plus', 16) }} Добавить позицию
+        </button>
+        {{ field_error(errors, 'items') }}
+      </div>
+    </section>
+
+    <section class="form-section">
+      <div class="form-section-head">
+        <span class="form-step">03</span>
+        <div>
+          <h3>Оплата и доставка</h3>
+          <p>Суммы, срок и поставщик</p>
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label for="supplier">Поставщик</label>
+          <input id="supplier" name="supplier" type="text" maxlength="120"
+                 value="{{ form.get('supplier', '') }}" placeholder="Например, ЕвроАвто">
+        </div>
+        <div class="field">
+          <label for="expected_date">Ожидаемая дата прибытия</label>
+          <div class="input-wrap">
+            <span class="input-icon">{{ icon('calendar', 18) }}</span>
+            <input id="expected_date" name="expected_date" type="date"
+                   value="{{ form.get('expected_date', '') }}">
+          </div>
+        </div>
+        <div class="field {{ 'has-error' if errors.get('paid_amount') }}">
+          <label for="paid_amount">Внесено, ₽</label>
+          <div class="input-suffix-wrap">
+            <input id="paid_amount" name="paid_amount" type="text" inputmode="decimal"
+                   value="{{ form.get('paid_amount', '0') }}" placeholder="0" data-paid-input>
+            <span class="input-suffix">₽</span>
+          </div>
+          <span class="field-hint">Оплата по заказу целиком. Долг считается автоматически.</span>
+          {{ field_error(errors, 'paid_amount') }}
+        </div>
+        <div class="field field-checkbox">
+          <label class="checkbox-line">
+            <input type="checkbox" name="is_fully_paid" value="1"
+                   {{ 'checked' if form.get('is_fully_paid') in ['1', 'on', 'true'] }} data-paid-toggle>
+            <span>Оплачено полностью</span>
+          </label>
+          <span class="field-hint">При отметке «Внесено» станет равно итоговой сумме.</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="form-section">
+      <div class="form-section-head">
+        <span class="form-step">04</span>
+        <div>
+          <h3>Примечание</h3>
+          <p>Всё, что важно не забыть менеджеру</p>
+        </div>
+      </div>
+      <div class="field">
+        <label for="note">Комментарий к заказу</label>
+        <textarea id="note" name="note" rows="4" maxlength="2000"
+                  placeholder="Например: клиент просил позвонить после 18:00">{{ form.get('note', '') }}</textarea>
+        <div class="textarea-foot">
+          <span class="field-hint">До 2 000 символов</span>
+          <span class="char-count" data-char-count>0 / 2000</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="form-actions">
+      <a href="{{ url_for('orders.detail', order_id=order.id) if order else url_for('orders.index') }}" class="btn btn-ghost">Отмена</a>
+      <button type="submit" class="btn btn-primary">
+        {{ icon('save', 17) }} {{ 'Создать заказ' if mode == 'create' else 'Сохранить изменения' }}
+      </button>
+    </div>
+  </form>
+
+  <aside class="form-aside">
+    <div class="card order-preview">
+      <span class="eyebrow">Предпросмотр</span>
+      <div class="preview-total">
+        <span>Сумма заказа</span>
+        <strong data-total-preview>{{ (form.get('total_sum') or 0)|money }}</strong>
+      </div>
+      <div class="preview-divider"></div>
+      <div class="preview-row">
+        <span>Позиций</span>
+        <strong data-items-preview>1</strong>
+      </div>
+      <div class="preview-row">
+        <span>Количество</span>
+        <strong data-quantity-preview>0 шт.</strong>
+      </div>
+      <div class="preview-row">
+        <span>Оплачено</span>
+        <strong data-paid-preview>0 ₽</strong>
+      </div>
+      <div class="preview-row">
+        <span>Долг</span>
+        <strong data-debt-preview>0 ₽</strong>
+      </div>
+      <div class="preview-row">
+        <span>Клиент</span>
+        <strong data-phone-preview>{{ form.get('client_phone')|phone if form.get('client_phone') else 'Не указан' }}</strong>
+      </div>
+      {% if mode == 'create' %}
+        <div class="preview-status">
+          <span class="status-dot status-transit"></span>
+          Позиции будут созданы со статусом «В пути»
+        </div>
+      {% endif %}
+      <p class="preview-note">
+        {{ icon('bell', 15) }}
+        Уведомление уходит клиенту, когда конкретная позиция переходит в «Поступило».
+      </p>
+    </div>
+  </aside>
+</div>
+
+<template data-item-template>
+  <div class="item-row" data-item-row>
+    <input type="hidden" name="item_id" value="">
+    <input type="hidden" name="item_note" value="">
+    <div class="item-field-main">
+      <input name="item_part_name" type="text" maxlength="200" placeholder="Название запчасти" aria-label="Название запчасти">
+      <input name="item_part_article" type="text" maxlength="80" placeholder="Артикул" aria-label="Артикул запчасти">
+    </div>
+    <div class="item-field-qty">
+      <input name="item_quantity" type="number" min="1" max="9999" step="1" value="1" aria-label="Количество" data-item-qty>
+    </div>
+    <div class="item-field-price">
+      <div class="input-suffix-wrap">
+        <input name="item_price" type="text" inputmode="decimal" value="0" placeholder="0" aria-label="Цена" data-item-price>
+        <span class="input-suffix">₽</span>
+      </div>
+    </div>
+    <div class="item-field-total"><span data-item-total>0 ₽</span></div>
+    <button type="button" class="item-remove" data-item-remove title="Удалить позицию" aria-label="Удалить позицию">
+      {{ icon('x', 16) }}
+    </button>
+  </div>
+</template>
+
+<script type="application/json" data-client-cars>{{ client_cars|tojson }}</script>
+{% endblock %}

@@ -1,0 +1,167 @@
+{% from "macros.html" import icon, avatar with context %}
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1976d2">
+  <meta name="color-scheme" content="light">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="{{ store_settings.get('store_name', 'АвтоДеталь') }}">
+  <title>{% block title %}Сводка{% endblock %} — {{ store_settings.get('store_name', 'АвтоДеталь') }}</title>
+  <link rel="manifest" href="{{ url_for('manifest') }}">
+  <link rel="icon" type="image/png" sizes="192x192" href="{{ url_for('static', filename='icons/icon-192.png') }}">
+  <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=6">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+{% if current_user %}
+  <div class="app-shell">
+    <div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="{{ url_for('dashboard.index') }}" aria-label="На главную">
+        <span class="brand-mark">{{ icon('wrench', 23) }}</span>
+        <span class="brand-copy">
+          <strong>{{ store_settings.get('store_name', 'АвтоДеталь') }}</strong>
+          <span>учёт заказов</span>
+        </span>
+      </a>
+
+      <nav class="sidebar-nav" aria-label="Основная навигация">
+        <span class="nav-section">Рабочая зона</span>
+        <a href="{{ url_for('dashboard.index') }}"
+           class="nav-link {{ 'is-active' if request.endpoint == 'dashboard.index' }}">
+          {{ icon('dashboard') }}<span>Сводка</span>
+        </a>
+        <a href="{{ url_for('orders.index') }}"
+           class="nav-link nav-link-work {{ 'is-active' if request.endpoint and request.endpoint.startswith('orders.') and request.args.get('attention') != '1' and request.args.get('tab') != 'archive' }}">
+          {{ icon('orders') }}<span>Активные заказы</span>
+          {% if nav_counts %}
+            <span class="nav-chip nav-chip-green">{{ nav_counts.active }}</span>
+          {% endif %}
+        </a>
+        <a href="{{ url_for('clients.index') }}"
+           class="nav-link nav-link-work {{ 'is-active' if request.endpoint and request.endpoint.startswith('clients.') }}">
+          {{ icon('users') }}<span>Клиенты</span>
+          {% if nav_counts %}
+            <span class="nav-chip nav-chip-green">{{ nav_counts.clients }}</span>
+          {% endif %}
+        </a>
+        <a href="{{ url_for('orders.index', attention=1) }}"
+           class="nav-link nav-link-attention {{ 'is-active' if request.endpoint == 'orders.index' and request.args.get('attention') == '1' }}">
+          {{ icon('bell') }}<span>Ждут уведомления</span>
+          {% if attention_nav and attention_nav.total %}
+            <span class="nav-badge {{ 'is-urgent' if attention_nav.overdue }}">{{ attention_nav.total }}</span>
+          {% endif %}
+        </a>
+        <a href="{{ url_for('orders.index', tab='archive') }}"
+           class="nav-link nav-link-warn {{ 'is-active' if request.endpoint == 'orders.index' and request.args.get('tab') == 'archive' and request.args.get('attention') != '1' }}">
+          {{ icon('archive') }}<span>Архив</span>
+          {% if nav_counts %}
+            <span class="nav-chip nav-chip-orange">{{ nav_counts.archive }}</span>
+          {% endif %}
+        </a>
+
+        {% if current_user.role == 'admin' %}
+          <span class="nav-section nav-section-spaced">Администрирование</span>
+          <a href="{{ url_for('admin.users') }}"
+             class="nav-link {{ 'is-active' if request.endpoint and request.endpoint.startswith('admin.user') }}">
+            {{ icon('users') }}<span>Сотрудники</span>
+          </a>
+          <a href="{{ url_for('admin.settings') }}"
+             class="nav-link {{ 'is-active' if request.endpoint == 'admin.settings' }}">
+            {{ icon('settings') }}<span>Уведомления</span>
+          </a>
+        {% endif %}
+      </nav>
+
+      <div class="sidebar-foot">
+        {% if attention_nav and attention_nav.overdue %}
+          <a href="{{ url_for('orders.index', attention=1) }}" class="sidebar-alert">
+            <span class="sidebar-alert-icon">{{ icon('alert', 18) }}</span>
+            <span><strong>{{ attention_nav.overdue }}</strong> {{ attention_nav.overdue|plural('заказ', 'заказа', 'заказов') }} без уведомления дольше нормы</span>
+          </a>
+        {% endif %}
+        <div class="sidebar-user">
+          {{ avatar(current_user.full_name, 'avatar-dark') }}
+          <div class="sidebar-user-copy">
+            <strong>{{ current_user.full_name }}</strong>
+            <span>{{ role_labels.get(current_user.role, current_user.role) }}</span>
+          </div>
+          <form method="post" action="{{ url_for('auth.logout') }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <button class="icon-btn icon-btn-dark" type="submit" title="Выйти" aria-label="Выйти">
+              {{ icon('logout', 18) }}
+            </button>
+          </form>
+        </div>
+      </div>
+    </aside>
+
+    <div class="app-main">
+      <header class="topbar">
+        <button class="icon-btn sidebar-toggle" type="button" id="sidebarToggle" aria-label="Открыть меню" aria-controls="sidebar" aria-expanded="false">
+          {{ icon('menu', 22) }}
+        </button>
+        <div class="topbar-heading">
+          <span class="topbar-kicker">{% block eyebrow %}{{ store_settings.get('store_name', 'АвтоДеталь') }}{% endblock %}</span>
+          <h1 class="topbar-title">{% block page_title %}{{ self.title() }}{% endblock %}</h1>
+        </div>
+        <div class="topbar-actions">
+          {% if attention_nav and attention_nav.overdue %}
+            <a href="{{ url_for('orders.index', attention=1) }}" class="topbar-alert">
+              <span class="pulse-dot"></span>
+              <span>{{ attention_nav.overdue }} {{ attention_nav.overdue|plural('требует', 'требуют', 'требуют') }} внимания</span>
+            </a>
+          {% endif %}
+          <a href="{{ url_for('orders.index', attention=1) }}" class="icon-btn topbar-bell" title="Заказы, ожидающие уведомления" aria-label="Заказы, ожидающие уведомления">
+            {{ icon('bell', 21) }}
+            {% if attention_nav and attention_nav.total %}<span class="icon-badge">{{ attention_nav.total }}</span>{% endif %}
+          </a>
+          <div class="topbar-user">
+            {{ avatar(current_user.full_name) }}
+            <div>
+              <strong>{{ current_user.full_name }}</strong>
+              <span>{{ role_labels.get(current_user.role, current_user.role) }}</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="page">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="flash-stack" role="status" aria-live="polite">
+              {% for category, message in messages %}
+                <div class="flash flash-{{ category if category in ['success', 'error', 'info'] else 'info' }}">
+                  <span class="flash-icon">
+                    {% if category == 'success' %}{{ icon('check', 18) }}
+                    {% elif category == 'error' %}{{ icon('alert', 18) }}
+                    {% else %}{{ icon('bell', 18) }}{% endif %}
+                  </span>
+                  <span class="flash-text">{{ message }}</span>
+                  <button class="flash-close" type="button" aria-label="Закрыть">{{ icon('x', 16) }}</button>
+                </div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+        {% block content %}{% endblock %}
+      </main>
+
+      <footer class="app-footer">
+        <span>{{ store_settings.get('store_name', 'АвтоДеталь') }} · внутренняя система учёта</span>
+        <span class="footer-dot"></span>
+        <span>{{ now|dt('%d.%m.%Y') }}</span>
+      </footer>
+    </div>
+  </div>
+{% else %}
+  {% block auth_content %}{% endblock %}
+{% endif %}
+
+<script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</body>
+</html>

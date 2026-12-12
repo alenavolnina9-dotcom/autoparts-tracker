@@ -1,0 +1,459 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, status_badge, item_status_badge, avatar with context %}
+{% block title %}Заказ №{{ order.id }}{% endblock %}
+{% block eyebrow %}Карточка заказа{% endblock %}
+{% block page_title %}Заказ №{{ order.id }}{% endblock %}
+
+{% block content %}
+<a href="{{ url_for('orders.index') }}" class="back-link">
+  {{ icon('arrow-left', 16) }} К списку заказов
+</a>
+
+<section class="order-hero">
+  <div class="order-hero-glow"></div>
+  <div class="order-hero-main">
+    <div class="order-hero-kicker">
+      <span class="eyebrow eyebrow-light">Заказ</span>
+      <span class="order-hero-id">№{{ order.id }}</span>
+      {{ status_badge(order.status, 'status-badge-on-dark') }}
+      {% if order.is_archived %}<span class="badge badge-dark-ghost">{{ icon('archive', 12) }} архивный</span>{% endif %}
+    </div>
+    <h2 class="order-hero-title">{{ order.parts_summary or 'Позиции не указаны' }}</h2>
+    <div class="order-hero-meta">
+      <span>{{ icon('box', 15) }} {{ order.item_count }} {{ order.item_count|plural('позиция', 'позиции', 'позиций') }}</span>
+      <span class="hero-meta-sep"></span>
+      <span>{{ icon('user', 15) }} {{ order.client_name or 'Клиент без имени' }}</span>
+      <span class="hero-meta-sep"></span>
+      <span>{{ icon('calendar', 15) }} {{ order.created_at|dt('%d.%m.%Y, %H:%M') }}</span>
+    </div>
+  </div>
+  <div class="order-hero-side">
+    <span class="hero-total-label">Сумма заказа</span>
+    <strong class="hero-total">{{ order.total_sum|money }}</strong>
+    <span class="hero-quantity">{{ order.total_quantity }} шт. · оплачено {{ order.paid_amount|money }}</span>
+    <div class="order-hero-actions">
+      <a href="{{ url_for('orders.edit', order_id=order.id) }}" class="btn btn-light btn-sm">
+        {{ icon('edit', 16) }} Изменить
+      </a>
+      <button type="button" class="btn btn-hero-ghost btn-sm" data-copy="{{ order.client_phone|phone }}" data-copy-label="Телефон скопирован">
+        {{ icon('copy', 16) }} Копировать телефон
+      </button>
+    </div>
+  </div>
+</section>
+
+{% if order.awaiting_notification %}
+  <div class="order-alert {{ 'is-overdue' if order.is_overdue }}">
+    <span class="order-alert-icon">{{ icon('bell', 22) }}</span>
+    <div class="order-alert-copy">
+      <strong>
+        {% if order.is_overdue %}Клиента нужно уведомить срочно
+        {% else %}Есть поступившие позиции — сообщите клиенту{% endif %}
+      </strong>
+      <p>
+        {{ order.pending_items|length }} {{ order.pending_items|length|plural('позиция ждёт', 'позиции ждут', 'позиций ждут') }} уведомления.
+        {% if order.is_overdue %}
+          Прошло больше {{ settings.notification_reminder_hours }} ч — клиент до сих пор не уведомлён.
+        {% else %}
+          Отправьте сообщение, чтобы клиент забрал запчасти.
+        {% endif %}
+      </p>
+    </div>
+    <div class="order-alert-actions">
+      {% if order.is_overdue %}<span class="badge badge-danger">{{ icon('clock', 13) }} Просрочено</span>{% endif %}
+      <form method="post" action="{{ url_for('orders.notify', order_id=order.id) }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-primary btn-sm" type="submit">{{ icon('send', 16) }} Отправить уведомления</button>
+      </form>
+    </div>
+  </div>
+{% endif %}
+
+<div class="order-layout">
+  <div class="order-main">
+    <section class="card order-items-card">
+      <div class="card-head">
+        <div>
+          <span class="eyebrow">Состав</span>
+          <h2>Позиции заказа</h2>
+        </div>
+        <span class="card-counter">{{ order.item_count }}</span>
+      </div>
+
+      <div class="order-item-list">
+        {% for item in order['items'] %}
+          <article class="order-item item-status-{{ item.status }}">
+            <div class="order-item-main">
+              <div class="order-item-head">
+                <span class="order-item-index">{{ loop.index }}</span>
+                <div class="order-item-title">
+                  <strong>{{ item.part_name or 'Запчасть без названия' }}</strong>
+                  <span class="order-item-article">{{ item.part_article or 'Артикул не указан' }}</span>
+                </div>
+                {{ item_status_badge(item.status, 'status-badge-sm') }}
+              </div>
+              <div class="order-item-meta">
+                <span>{{ item.quantity }} шт. × {{ item.price|money }}</span>
+                <span class="dot-sep"></span>
+                <strong>{{ item.line_total|money }}</strong>
+                <span class="dot-sep"></span>
+                <span>изменено {{ item.status_changed_at|relative }}</span>
+              </div>
+              {% if item.note %}
+                <p class="order-item-note">{{ icon('message', 14) }} {{ item.note }}</p>
+              {% endif %}
+              {% if item.status == 'arrived' %}
+                {% if item.notified_at %}
+                  <span class="item-notice is-sent">{{ icon('check', 13) }} Клиент уведомлён {{ item.notified_at|dt }}</span>
+                {% elif item.notification_status == 'failed' %}
+                  <span class="item-notice is-failed">{{ icon('phone-off', 13) }} Ошибка отправки: {{ item.notification_error or 'неизвестная ошибка' }}</span>
+                {% else %}
+                  <span class="item-notice is-pending">{{ icon('bell', 13) }} Ожидает уведомления</span>
+                {% endif %}
+              {% endif %}
+            </div>
+
+            <div class="order-item-actions">
+              <form method="post" action="{{ url_for('orders.item_status', order_id=order.id, item_id=item.id) }}" class="item-status-form">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                <label class="select-field select-field-compact">
+                  <span class="sr-only">Статус позиции {{ loop.index }}</span>
+                  <select name="status" aria-label="Статус позиции {{ loop.index }}" data-quick-status>
+                    {% for value, label in item_statuses %}
+                      <option value="{{ value }}" {{ 'selected' if item.status == value }}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                  {{ icon('chevron-down', 14, 'select-arrow') }}
+                </label>
+                <button type="submit" class="btn btn-dark btn-sm">{{ icon('refresh', 15) }} Сменить</button>
+              </form>
+              {% if item.status == 'arrived' and not item.notified_at %}
+                <form method="post" action="{{ url_for('orders.notify_item', order_id=order.id, item_id=item.id) }}">
+                  <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-primary btn-sm">{{ icon('send', 15) }} Уведомить</button>
+                </form>
+              {% endif %}
+            </div>
+          </article>
+        {% else %}
+          <p class="muted-text">В заказе нет позиций.</p>
+        {% endfor %}
+      </div>
+
+      <div class="order-finance">
+        <div class="finance-cell">
+          <span>Позиций</span>
+          <strong>{{ order.item_count }}</strong>
+        </div>
+        <div class="finance-cell">
+          <span>Количество</span>
+          <strong>{{ order.total_quantity }} шт.</strong>
+        </div>
+        <div class="finance-cell finance-total">
+          <span>Итого</span>
+          <strong>{{ order.total_sum|money }}</strong>
+        </div>
+      </div>
+
+      {% if order.note %}
+        <div class="order-note">
+          <span class="order-note-icon">{{ icon('message', 18) }}</span>
+          <div>
+            <span class="eyebrow">Примечание</span>
+            <p>{{ order.note }}</p>
+          </div>
+        </div>
+      {% endif %}
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <span class="eyebrow">Клиент</span>
+          <h2>Данные клиента</h2>
+        </div>
+        {% if order.client_id %}
+          <a href="{{ url_for('clients.detail', client_id=order.client_id) }}" class="btn btn-ghost btn-sm">{{ icon('user', 15) }} Карточка клиента</a>
+        {% endif %}
+      </div>
+      <div class="detail-sections">
+        <div class="detail-block">
+          <h3>{{ icon('user', 17) }} Контакты</h3>
+          <dl class="detail-list">
+            <div>
+              <dt>Имя</dt>
+              <dd>
+                {% if order.client_id %}
+                  <a class="table-link" href="{{ url_for('clients.detail', client_id=order.client_id) }}">{{ order.client_name or '—' }}</a>
+                {% else %}{{ order.client_name or '—' }}{% endif %}
+              </dd>
+            </div>
+            <div>
+              <dt>Телефон</dt>
+              <dd class="phone-actions">
+                <a href="tel:{{ order.client_phone }}" class="phone-link">{{ order.client_phone|phone }}</a>
+                <button type="button" class="mini-action" data-copy="{{ order.client_phone|phone }}" data-copy-label="Телефон скопирован" title="Копировать телефон" aria-label="Копировать телефон">
+                  {{ icon('copy', 14) }}
+                </button>
+              </dd>
+            </div>
+          </dl>
+        </div>
+        <div class="detail-block">
+          <h3>{{ icon('truck', 17) }} Автомобиль</h3>
+          <dl class="detail-list">
+            {% if order.has_selected_car %}
+              <div>
+                <dt>Из гаража</dt>
+                <dd>
+                  {{ order.selected_car_model or order.vehicle_body or 'Автомобиль' }}
+                  {% if order.selected_car_body %}
+                    <span class="cell-sub mono">{{ order.selected_car_body }}</span>
+                  {% endif %}
+                </dd>
+              </div>
+            {% endif %}
+            <div>
+              <dt>VIN</dt>
+              <dd class="mono">{{ order.vehicle_vin or '—' }}</dd>
+            </div>
+            {% if not order.has_selected_car %}
+              <div>
+                <dt>Кузов / модель</dt>
+                <dd>{{ order.vehicle_body or '—' }}</dd>
+              </div>
+            {% endif %}
+          </dl>
+        </div>
+        <div class="detail-block">
+          <h3>{{ icon('archive', 17) }} Логистика</h3>
+          <dl class="detail-list">
+            <div>
+              <dt>Поставщик</dt>
+              <dd>{{ order.supplier or '—' }}</dd>
+            </div>
+            <div>
+              <dt>Ожидаемая дата</dt>
+              <dd>{{ order.expected_date|date_ru if order.expected_date else '—' }}</dd>
+            </div>
+            <div>
+              <dt>Последнее изменение</dt>
+              <dd>{{ order.updated_at|dt if order.updated_at else '—' }}</dd>
+            </div>
+          </dl>
+        </div>
+        <div class="detail-block">
+          <h3>{{ icon('clock', 17) }} Служебное</h3>
+          <dl class="detail-list">
+            <div>
+              <dt>Создан</dt>
+              <dd>{{ order.created_at|dt }}</dd>
+            </div>
+            <div>
+              <dt>Автор</dt>
+              <dd class="inline-user">{{ avatar(order.creator_name, 'avatar-xs') }} {{ order.creator_name }}</dd>
+            </div>
+            <div>
+              <dt>Изменил</dt>
+              <dd>{{ order.updater_name or '—' }}</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <section class="card history-card">
+      <div class="card-head">
+        <div>
+          <span class="eyebrow">Аудит</span>
+          <h2>История статусов</h2>
+        </div>
+        <span class="card-counter">{{ history|length }}</span>
+      </div>
+      {% if history %}
+        <div class="timeline">
+          {% for entry in history %}
+            <div class="timeline-item">
+              <span class="timeline-dot {{ status_classes.get(entry.to_status) }}"></span>
+              <div class="timeline-content">
+                <div class="timeline-head">
+                  {% if entry.from_status %}
+                    <span class="timeline-transition">{{ status_labels.get(entry.from_status, entry.from_status) }} <span class="timeline-arrow">→</span> {{ status_labels.get(entry.to_status, entry.to_status) }}</span>
+                  {% else %}
+                    <span class="timeline-transition">{{ 'Позиция добавлена' if entry.entity_type == 'item' else 'Заказ создан' }}</span>
+                  {% endif %}
+                  {{ status_badge(entry.to_status, 'status-badge-sm') }}
+                  {% if entry.entity_type == 'item' and entry.item_name %}
+                    <span class="timeline-item-name">{{ entry.item_name }}</span>
+                  {% endif %}
+                </div>
+                <div class="timeline-meta">
+                  {{ avatar(entry.user_name, 'avatar-xs') }}
+                  <strong>{{ entry.user_name }}</strong>
+                  <span class="dot-sep"></span>
+                  <span>{{ entry.changed_at|dt }}</span>
+                  <span class="dot-sep"></span>
+                  <span>{{ entry.changed_at|relative }}</span>
+                </div>
+                {% if entry.comment %}<p class="timeline-comment">{{ entry.comment }}</p>{% endif %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted-text">История пока пуста.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <aside class="order-aside">
+    <section class="card payment-card">
+      <div class="card-head">
+        <div>
+          <span class="eyebrow">Финансы</span>
+          <h2>Оплата</h2>
+        </div>
+        {% if order.is_fully_paid %}
+          <span class="badge badge-success">{{ icon('check', 13) }} оплачен</span>
+        {% else %}
+          <span class="badge badge-warning">Долг {{ order.debt|money }}</span>
+        {% endif %}
+      </div>
+      <div class="payment-summary">
+        <div><span>Итого</span><strong>{{ order.total_sum|money }}</strong></div>
+        <div><span>Оплачено</span><strong>{{ order.paid_amount|money }}</strong></div>
+        <div class="{{ 'is-debt' if order.debt > 0 }}"><span>Долг</span><strong>{{ order.debt|money }}</strong></div>
+      </div>
+      <form method="post" action="{{ url_for('orders.payment', order_id=order.id) }}" class="payment-form">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+          <label for="paid_amount">Внесено, ₽</label>
+          <div class="input-suffix-wrap">
+            <input id="paid_amount" name="paid_amount" type="text" inputmode="decimal"
+                   value="{{ order.paid_amount|money_input }}" placeholder="0" data-paid-input>
+            <span class="input-suffix">₽</span>
+          </div>
+        </div>
+        <label class="checkbox-line">
+          <input type="checkbox" name="is_fully_paid" value="1"
+                 {{ 'checked' if order.is_fully_paid }} data-paid-toggle>
+          <span>Оплачено полностью</span>
+        </label>
+        <button type="submit" class="btn btn-dark btn-block">{{ icon('save', 15) }} Сохранить оплату</button>
+      </form>
+    </section>
+
+    <section class="card status-action-card">
+      <div class="card-head">
+        <div>
+          <span class="eyebrow">Массово</span>
+          <h2>Все позиции</h2>
+        </div>
+        {{ status_badge(order.status) }}
+      </div>
+      <p class="status-action-hint">Применит статус ко всем неотменённым позициям заказа.</p>
+      <form method="post" action="{{ url_for('orders.change_status', order_id=order.id) }}" class="status-change-form">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <label class="select-field select-field-block">
+          <span class="field-label">Новый статус</span>
+          <select name="status" aria-label="Новый статус">
+            {% for value, label in item_statuses %}
+              <option value="{{ value }}" {{ 'selected' if order.status == value }}>{{ label }}</option>
+            {% endfor %}
+          </select>
+          {{ icon('chevron-down', 15, 'select-arrow') }}
+        </label>
+        <button type="submit" class="btn btn-dark btn-block">{{ icon('refresh', 16) }} Применить ко всем</button>
+      </form>
+      <p class="inline-tip">{{ icon('bell', 14) }} При выборе «Поступило» клиенту уйдёт уведомление по каждой такой позиции.</p>
+    </section>
+
+    {% set pending = order.pending_items %}
+    {% set failed_items = order['items']|selectattr('notification_status', 'equalto', 'failed')|rejectattr('notified_at')|list %}
+    {% set notified_items = order['items']|selectattr('notified_at')|list %}
+    <section class="card notification-card {{ 'notification-success' if notified_items and not pending else ('notification-failed' if failed_items else 'notification-pending') }}">
+      <div class="notification-head">
+        <span class="notification-icon">
+          {% if pending %}{{ icon('bell', 20) }}
+          {% elif failed_items %}{{ icon('phone-off', 20) }}
+          {% elif notified_items %}{{ icon('check', 20) }}
+          {% else %}{{ icon('message', 20) }}{% endif %}
+        </span>
+        <div>
+          <span class="eyebrow">Клиент</span>
+          <h2>Уведомления</h2>
+        </div>
+      </div>
+
+      {% if pending %}
+        <div class="notification-state">
+          <strong>Ожидают отправки: {{ pending|length }}</strong>
+          <p>Нажмите «Отправить», чтобы сообщить клиенту о готовых позициях. Можно отправить и отдельно по каждой позиции в списке.</p>
+        </div>
+      {% elif failed_items %}
+        <div class="notification-state">
+          <strong>Ошибка отправки</strong>
+          <p>Сообщение не доставлено. Проверьте настройки канала и повторите попытку.</p>
+        </div>
+        <div class="notification-error">{{ icon('alert', 15) }} {{ failed_items[0].notification_error or 'Неизвестная ошибка' }}</div>
+      {% elif notified_items %}
+        <div class="notification-state">
+          <strong>Клиент уведомлён</strong>
+          <p>{{ notified_items[0].notified_at|dt }} · {{ channel_labels.get(notified_items[0].notification_channel, notified_items[0].notification_channel or '—') }}<br>Позиций уведомлено: {{ notified_items|length }}</p>
+        </div>
+      {% else %}
+        <div class="notification-state">
+          <strong>Ещё не отправлялось</strong>
+          <p>Уведомление отправится, когда позиция перейдёт в статус «Поступило».</p>
+        </div>
+      {% endif %}
+
+      {% if pending %}
+        <form method="post" action="{{ url_for('orders.notify', order_id=order.id) }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-primary btn-block">{{ icon('send', 16) }} Отправить уведомления ({{ pending|length }})</button>
+        </form>
+      {% elif notified_items %}
+        <form method="post" action="{{ url_for('orders.notify', order_id=order.id) }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-ghost btn-block" data-confirm="Повторно отправить уведомления по поступившим позициям?">
+            {{ icon('send', 16) }} Отправить повторно
+          </button>
+        </form>
+      {% endif %}
+
+      <details class="message-preview">
+        <summary>{{ icon('message', 15) }} Текст сообщения <span>по шаблону</span></summary>
+        <p>{{ preview_message }}</p>
+      </details>
+
+      {% if notifications %}
+        <div class="notification-log">
+          <span class="notification-log-title">Журнал отправок</span>
+          {% for entry in notifications[:5] %}
+            <div class="notification-log-item">
+              <span class="log-status {{ 'is-success' if entry.status == 'sent' else 'is-error' }}">
+                {{ icon('check', 12) if entry.status == 'sent' else icon('x', 12) }}
+              </span>
+              <div>
+                <strong>{{ entry.item_name or 'Заказ' }} · {{ channel_labels.get(entry.channel, entry.channel|upper) }} · {{ 'доставлено' if entry.status == 'sent' else 'ошибка' }}</strong>
+                <span>{{ entry.created_at|dt }} · {{ entry.user_name or 'система' }}</span>
+                {% if entry.error %}<span class="log-error">{{ entry.error }}</span>{% endif %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </section>
+
+    <section class="card mini-info-card">
+      <span class="mini-info-icon">{{ icon('phone', 18) }}</span>
+      <div>
+        <strong>Быстрая связь</strong>
+        <p>Позвоните клиенту, если сообщение не доставлено.</p>
+        <a href="tel:{{ order.client_phone }}" class="link-arrow">{{ order.client_phone|phone }} {{ icon('chevron-right', 14) }}</a>
+      </div>
+    </section>
+  </aside>
+</div>
+{% endblock %}

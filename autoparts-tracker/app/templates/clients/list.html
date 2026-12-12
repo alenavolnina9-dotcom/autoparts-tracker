@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, avatar, empty_state with context %}
+{% block title %}Клиенты{% endblock %}
+{% block eyebrow %}Рабочая зона{% endblock %}
+{% block page_title %}Клиенты{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="page-lead">База клиентов магазина: контакты, автомобили и все заказы в одном месте.</p>
+  </div>
+  <a href="{{ url_for('clients.create') }}" class="btn btn-green">
+    {{ icon('plus', 18) }} Новый клиент
+  </a>
+</div>
+
+<section class="card clients-card">
+  <div class="orders-toolbar">
+    <form method="get" action="{{ url_for('clients.index') }}" class="filter-form">
+      <div class="search-field">
+        <span class="input-icon">{{ icon('search', 18) }}</span>
+        <input type="search" name="q" value="{{ query }}" placeholder="Имя, телефон, VIN, кузов, заметка…"
+               aria-label="Поиск по клиентам">
+      </div>
+      <button class="btn btn-dark btn-sm" type="submit">{{ icon('search', 15) }} Найти</button>
+      {% if query %}
+        <a href="{{ url_for('clients.index') }}" class="btn btn-ghost btn-sm">{{ icon('x', 15) }} Сбросить</a>
+      {% endif %}
+    </form>
+  </div>
+
+  <div class="orders-result-line">
+    <span>Найдено: <strong>{{ clients|length }}</strong> {{ clients|length|plural('клиент', 'клиента', 'клиентов') }}</span>
+    {% if query %}<span class="search-scope-note">{{ icon('search', 14) }} Поиск по имени, телефону, VIN и кузову</span>{% endif %}
+  </div>
+
+  {% if clients %}
+    <div class="table-wrap">
+      <table class="data-table clients-table">
+        <thead>
+          <tr>
+            <th>Клиент</th>
+            <th>Телефон</th>
+            <th class="hide-md">Автомобиль</th>
+            <th class="align-right">Заказы</th>
+            <th class="align-right">Сумма / долг</th>
+            <th class="hide-lg">Последний заказ</th>
+            <th class="actions-col"><span class="sr-only">Действия</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for client in clients %}
+            <tr data-href="{{ url_for('clients.detail', client_id=client.id) }}">
+              <td data-label="Клиент">
+                <div class="client-cell">
+                  {{ avatar(client.full_name, 'avatar-xs') }}
+                  <div>
+                    <a href="{{ url_for('clients.detail', client_id=client.id) }}" class="cell-strong table-link" onclick="event.stopPropagation()">{{ client.full_name }}</a>
+                    <span class="cell-sub">с {{ client.created_at|date_ru }}</span>
+                  </div>
+                </div>
+              </td>
+              <td data-label="Телефон">
+                <a href="tel:{{ client.phone }}" class="cell-phone" onclick="event.stopPropagation()">{{ client.phone|phone }}</a>
+              </td>
+              <td data-label="Автомобиль" class="hide-md">
+                {% if client.vin or client.car_body %}
+                  <span class="cell-strong">{{ client.car_body or '—' }}</span>
+                  <span class="cell-sub mono">{{ client.vin or '' }}</span>
+                {% else %}
+                  <span class="cell-muted">—</span>
+                {% endif %}
+              </td>
+              <td data-label="Заказы" class="align-right nowrap">
+                <span class="cell-strong">{{ client.orders_count }}</span>
+              </td>
+              <td data-label="Сумма / долг" class="align-right nowrap">
+                <span class="cell-strong">{{ client.orders_sum|money }}</span>
+                {% if client.debt_sum > 0 %}
+                  <span class="payment-flag is-debt">Долг: {{ client.debt_sum|money }}</span>
+                {% endif %}
+              </td>
+              <td data-label="Последний заказ" class="hide-lg nowrap">
+                {% if client.last_order_at %}
+                  <span class="cell-sub">{{ client.last_order_at|dt('%d.%m.%Y') }}</span>
+                {% else %}
+                  <span class="cell-muted">—</span>
+                {% endif %}
+              </td>
+              <td class="actions-col">
+                <a href="{{ url_for('clients.detail', client_id=client.id) }}" class="icon-btn icon-btn-sm" title="Открыть карточку" aria-label="Открыть карточку {{ client.full_name }}">
+                  {{ icon('chevron-right', 18) }}
+                </a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="orders-empty">
+      {% if query %}
+        {{ empty_state('search', 'Клиент не найден', 'Попробуйте изменить запрос или сбросить фильтр.', url_for('clients.index'), 'Сбросить поиск') }}
+      {% else %}
+        {{ empty_state('users', 'Клиентов пока нет', 'Добавьте первого клиента или создайте заказ — клиент сохранится автоматически.', url_for('clients.create'), 'Добавить клиента') }}
+      {% endif %}
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

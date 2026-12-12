@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, avatar with context %}
+{% block title %}Сотрудники{% endblock %}
+{% block eyebrow %}Администрирование{% endblock %}
+{% block page_title %}Сотрудники{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="page-lead">Управляйте доступом менеджеров и администраторов к системе.</p>
+  </div>
+  <a href="{{ url_for('admin.user_create') }}" class="btn btn-primary">{{ icon('plus', 18) }} Добавить сотрудника</a>
+</div>
+
+<div class="admin-metrics">
+  <div class="admin-metric">
+    <span class="metric-icon metric-icon-neutral">{{ icon('users', 20) }}</span>
+    <div><strong>{{ users|length }}</strong><span>всего сотрудников</span></div>
+  </div>
+  <div class="admin-metric">
+    <span class="metric-icon metric-icon-blue">{{ icon('user', 20) }}</span>
+    <div><strong>{{ users|selectattr('role', 'equalto', 'manager')|list|length }}</strong><span>менеджеров</span></div>
+  </div>
+  <div class="admin-metric">
+    <span class="metric-icon metric-icon-violet">{{ icon('settings', 20) }}</span>
+    <div><strong>{{ users|selectattr('role', 'equalto', 'admin')|list|length }}</strong><span>администраторов</span></div>
+  </div>
+  <div class="admin-metric">
+    <span class="metric-icon metric-icon-green">{{ icon('check', 20) }}</span>
+    <div><strong>{{ users|selectattr('is_active', 'equalto', 1)|list|length }}</strong><span>активных</span></div>
+  </div>
+</div>
+
+<section class="card users-card">
+  <div class="card-head">
+    <div>
+      <span class="eyebrow">Доступ</span>
+      <h2>Учётные записи</h2>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table users-table">
+      <thead>
+        <tr>
+          <th>Сотрудник</th>
+          <th>Роль</th>
+          <th>Заказы</th>
+          <th>Последний вход</th>
+          <th>Статус</th>
+          <th class="actions-col"><span class="sr-only">Действия</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for user in users %}
+          <tr>
+            <td data-label="Сотрудник">
+              <div class="user-cell">
+                {{ avatar(user.full_name) }}
+                <div>
+                  <span class="cell-strong">{{ user.full_name }} {% if user.id == current_user.id %}<span class="you-badge">вы</span>{% endif %}</span>
+                  <span class="cell-sub">@{{ user.username }}</span>
+                </div>
+              </div>
+            </td>
+            <td data-label="Роль">
+              <span class="role-badge role-{{ user.role }}">
+                {{ icon('settings', 13) if user.role == 'admin' else icon('user', 13) }}
+                {{ role_labels.get(user.role, user.role) }}
+              </span>
+            </td>
+            <td data-label="Заказы"><span class="cell-strong">{{ user.order_count }}</span></td>
+            <td data-label="Последний вход">
+              <span class="cell-strong">{{ user.last_login_at|dt if user.last_login_at else 'Ещё не входил' }}</span>
+              {% if user.last_login_at %}<span class="cell-sub">{{ user.last_login_at|relative }}</span>{% endif %}
+            </td>
+            <td data-label="Статус">
+              {% if user.is_active %}
+                <span class="active-badge"><span class="active-dot"></span> Активен</span>
+              {% else %}
+                <span class="inactive-badge">Отключён</span>
+              {% endif %}
+            </td>
+            <td class="actions-col">
+              <a href="{{ url_for('admin.user_edit', user_id=user.id) }}" class="btn btn-ghost btn-sm">{{ icon('edit', 15) }} Изменить</a>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="admin-note">
+  <span class="admin-note-icon">{{ icon('lock', 19) }}</span>
+  <p><strong>Безопасность.</strong> Пароли хранятся только в виде хеша. При увольнении сотрудника отключите его учётную запись — история заказов сохранится.</p>
+</section>
+{% endblock %}

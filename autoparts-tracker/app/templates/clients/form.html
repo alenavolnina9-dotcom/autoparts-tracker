@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, field_error with context %}
+{% block title %}{{ 'Новый клиент' if mode == 'create' else 'Редактирование клиента' }}{% endblock %}
+{% block eyebrow %}Клиенты{% endblock %}
+{% block page_title %}{{ 'Новый клиент' if mode == 'create' else 'Редактирование клиента' }}{% endblock %}
+
+{% block content %}
+<div class="form-page-head">
+  <div>
+    <a href="{{ url_for('clients.detail', client_id=client.id) if client else url_for('clients.index') }}" class="back-link">
+      {{ icon('arrow-left', 16) }} {{ 'К карточке клиента' if client else 'К списку клиентов' }}
+    </a>
+    <div class="form-title-line">
+      <h2>{{ 'Добавить клиента' if mode == 'create' else client.full_name }}</h2>
+    </div>
+    <p class="page-lead">Телефон — уникальный идентификатор клиента в базе.</p>
+  </div>
+</div>
+
+{% if errors %}
+  <div class="form-alert">
+    <span class="form-alert-icon">{{ icon('alert', 20) }}</span>
+    <div>
+      <strong>Проверьте заполнение формы</strong>
+      <p>Исправьте отмеченные поля и сохраните снова.</p>
+    </div>
+  </div>
+{% endif %}
+
+<div class="form-layout">
+  <form method="post" class="card order-form" novalidate
+        action="{{ url_for('clients.edit', client_id=client.id) if client else url_for('clients.create') }}">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+
+    <section class="form-section">
+      <div class="form-section-head">
+        <span class="form-step">01</span>
+        <div><h3>Контакт</h3><p>Как связаться с клиентом</p></div>
+      </div>
+      <div class="form-grid">
+        <div class="field {{ 'has-error' if errors.get('phone') }}">
+          <label for="phone">Телефон <span class="required">*</span></label>
+          <div class="input-wrap">
+            <span class="input-icon">{{ icon('phone', 18) }}</span>
+            <input id="phone" name="phone" type="tel" inputmode="tel" required
+                   value="{{ form.get('phone', '') }}" placeholder="+7 (999) 123-45-67" autocomplete="tel">
+          </div>
+          {{ field_error(errors, 'phone') }}
+        </div>
+        <div class="field">
+          <label for="full_name">ФИО</label>
+          <input id="full_name" name="full_name" type="text" maxlength="120"
+                 value="{{ form.get('full_name', '') }}" placeholder="Например, Иван Петров" autocomplete="name">
+        </div>
+      </div>
+    </section>
+
+    <section class="form-section">
+      <div class="form-section-head">
+        <span class="form-step">02</span>
+        <div><h3>Автомобиль</h3><p>Основной автомобиль клиента</p></div>
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label for="vin">VIN</label>
+          <input id="vin" name="vin" type="text" maxlength="40"
+                 value="{{ form.get('vin', '') }}" placeholder="17 символов" autocapitalize="characters">
+        </div>
+        <div class="field">
+          <label for="car_body">Номер кузова / модель</label>
+          <input id="car_body" name="car_body" type="text" maxlength="80"
+                 value="{{ form.get('car_body', '') }}" placeholder="Например, XW8ZZZ61Z...">
+        </div>
+      </div>
+    </section>
+
+    <section class="form-section">
+      <div class="form-section-head">
+        <span class="form-step">03</span>
+        <div><h3>Заметка</h3><p>Особенности клиента</p></div>
+      </div>
+      <div class="field">
+        <label for="note">Комментарий</label>
+        <textarea id="note" name="note" rows="4" maxlength="2000" placeholder="Например: постоянный клиент, скидка 5%">{{ form.get('note', '') }}</textarea>
+        <div class="textarea-foot">
+          <span class="field-hint">До 2 000 символов</span>
+          <span class="char-count" data-char-count>0 / 2000</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="form-actions">
+      <a href="{{ url_for('clients.detail', client_id=client.id) if client else url_for('clients.index') }}" class="btn btn-ghost">Отмена</a>
+      <button type="submit" class="btn btn-primary">{{ icon('save', 17) }} {{ 'Добавить клиента' if mode == 'create' else 'Сохранить изменения' }}</button>
+    </div>
+  </form>
+
+  <aside class="form-aside">
+    <div class="card order-preview">
+      <span class="eyebrow">Подсказка</span>
+      <p class="preview-note">
+        {{ icon('users', 15) }}
+        Клиент создаётся автоматически при оформлении заказа, если его телефона ещё нет в базе.
+      </p>
+      <p class="preview-note">
+        {{ icon('truck', 15) }}
+        Дополнительные автомобили можно добавить в карточке клиента после сохранения.
+      </p>
+    </div>
+  </aside>
+</div>
+{% endblock %}

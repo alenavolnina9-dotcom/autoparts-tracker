@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, status_badge with context %}
+{% block title %}Вход в систему{% endblock %}
+{% block body_class %}auth-body{% endblock %}
+
+{% block auth_content %}
+<div class="auth-layout">
+  <section class="auth-hero">
+    <div class="auth-hero-glow auth-hero-glow-one"></div>
+    <div class="auth-hero-glow auth-hero-glow-two"></div>
+
+    <div class="auth-hero-top">
+      <a class="brand brand-light" href="{{ url_for('auth.login') }}">
+        <span class="brand-mark">{{ icon('wrench', 23) }}</span>
+        <span class="brand-copy">
+          <strong>{{ store_settings.get('store_name', 'АвтоДеталь') }}</strong>
+          <span>учёт заказов</span>
+        </span>
+      </a>
+      <span class="internal-badge"><span class="pulse-dot"></span> Внутренняя система</span>
+    </div>
+
+    <div class="auth-hero-copy">
+      <span class="hero-kicker">Запчасти · клиенты · статусы</span>
+      <h1>Каждый заказ<br>под контролем</h1>
+      <p>Фиксируйте заказы, ведите их до выдачи и вовремя сообщайте клиенту, что запчасть прибыла.</p>
+    </div>
+
+    <div class="hero-flow" aria-hidden="true">
+      <div class="hero-flow-track"></div>
+      <div class="hero-flow-step is-done">
+        <span class="hero-flow-dot">{{ icon('check', 14) }}</span>
+        <span>Создан</span>
+      </div>
+      <div class="hero-flow-step is-done">
+        <span class="hero-flow-dot">{{ icon('check', 14) }}</span>
+        <span>В пути</span>
+      </div>
+      <div class="hero-flow-step is-active">
+        <span class="hero-flow-dot">{{ icon('bell', 14) }}</span>
+        <span>Прибыл</span>
+      </div>
+      <div class="hero-flow-step">
+        <span class="hero-flow-dot"></span>
+        <span>Выдан</span>
+      </div>
+    </div>
+
+    <div class="hero-notification-card">
+      <span class="hero-notification-icon">{{ icon('message', 21) }}</span>
+      <div>
+        <strong>Клиент уведомлён</strong>
+        <p>«Ваша запчасть прибыла в магазин»</p>
+      </div>
+      <span class="hero-notification-time">только что</span>
+    </div>
+
+    <div class="auth-hero-footer">
+      <div class="hero-stats">
+        <div><strong>6</strong><span>статусов заказа</span></div>
+        <div><strong>1</strong><span>клик до SMS</span></div>
+        <div><strong>24/7</strong><span>доступ с телефона</span></div>
+      </div>
+      <p>Совместная работа менеджеров и администратора</p>
+    </div>
+  </section>
+
+  <section class="auth-panel">
+    <div class="auth-panel-inner">
+      <a class="brand auth-mobile-brand" href="{{ url_for('auth.login') }}">
+        <span class="brand-mark">{{ icon('wrench', 23) }}</span>
+        <span class="brand-copy">
+          <strong>{{ store_settings.get('store_name', 'АвтоДеталь') }}</strong>
+          <span>учёт заказов</span>
+        </span>
+      </a>
+
+      <div class="auth-heading">
+        <span class="eyebrow">Панель сотрудника</span>
+        <h2>Вход в систему</h2>
+        <p>Используйте логин и пароль, выданные администратором.</p>
+      </div>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="flash-stack flash-stack-auth">
+            {% for category, message in messages %}
+              <div class="flash flash-{{ category if category in ['success', 'error', 'info'] else 'info' }}">
+                <span class="flash-icon">
+                  {% if category == 'success' %}{{ icon('check', 18) }}
+                  {% elif category == 'error' %}{{ icon('alert', 18) }}
+                  {% else %}{{ icon('bell', 18) }}{% endif %}
+                </span>
+                <span class="flash-text">{{ message }}</span>
+                <button class="flash-close" type="button" aria-label="Закрыть">{{ icon('x', 16) }}</button>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      <form method="post" action="{{ url_for('auth.login') }}" class="auth-form" novalidate>
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ next_url }}">
+        <div class="field">
+          <label for="username">Логин</label>
+          <div class="input-wrap">
+            <span class="input-icon">{{ icon('user', 19) }}</span>
+            <input id="username" name="username" type="text" autocomplete="username"
+                   placeholder="Введите логин" required autofocus
+                   value="{{ request.form.get('username', '') }}">
+          </div>
+        </div>
+        <div class="field">
+          <label for="password">Пароль</label>
+          <div class="input-wrap">
+            <span class="input-icon">{{ icon('lock', 19) }}</span>
+            <input id="password" name="password" type="password" autocomplete="current-password"
+                   placeholder="Введите пароль" required>
+            <button class="password-toggle" type="button" data-password-toggle="password"
+                    aria-label="Показать пароль" title="Показать пароль">
+              <span data-eye-on>{{ icon('eye', 18) }}</span>
+              <span data-eye-off hidden>{{ icon('eye-off', 18) }}</span>
+            </button>
+          </div>
+        </div>
+
+        <button class="btn btn-primary btn-lg btn-block" type="submit">
+          Войти в систему {{ icon('chevron-right', 18) }}
+        </button>
+      </form>
+
+      <div class="demo-access">
+        <div class="demo-access-head">
+          <span class="eyebrow">Демо-доступ</span>
+          <span>нажмите, чтобы подставить</span>
+        </div>
+        <div class="demo-grid">
+          <button type="button" class="demo-account" data-demo-user="manager" data-demo-password="manager123">
+            <span class="avatar avatar-sm">АС</span>
+            <span class="demo-account-copy">
+              <strong>Менеджер</strong>
+              <span>manager / manager123</span>
+            </span>
+            {{ icon('chevron-right', 15) }}
+          </button>
+          <button type="button" class="demo-account" data-demo-user="admin" data-demo-password="admin123">
+            <span class="avatar avatar-sm avatar-warm">АД</span>
+            <span class="demo-account-copy">
+              <strong>Администратор</strong>
+              <span>admin / admin123</span>
+            </span>
+            {{ icon('chevron-right', 15) }}
+          </button>
+        </div>
+      </div>
+
+      <p class="auth-legal">
+        {{ icon('lock', 14) }} Доступ только для сотрудников магазина.
+        Пароли хранятся в зашифрованном виде.
+      </p>
+    </div>
+  </section>
+</div>
+{% endblock %}
