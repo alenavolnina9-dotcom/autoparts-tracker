@@ -261,7 +261,6 @@ HTTP-ошибка, таймаут или недоступность провай
 
 ```text
 autoparts-tracker/
-├─ .github/workflows/       # CI: запуск тестов на GitHub Actions
 ├─ deploy/                  # WSGI, пример .env и инструкция для PythonAnywhere
 ├─ app/
 │  ├─ __init__.py           # фабрика приложения, фильтры, контекст, ошибки
