@@ -92,6 +92,24 @@ python run.py
 Приложение откроется на <http://127.0.0.1:5000>. При первом запуске автоматически
 создаются база `instance/autoparts.sqlite3`, схема и два демо-пользователя.
 
+## Деплой на PythonAnywhere
+
+Проект можно бесплатно разместить на PythonAnywhere: там работает Flask,
+а файл SQLite сохраняется между перезапусками. Пошаговая инструкция,
+WSGI-файл и пример `.env` находятся в папке [`deploy/`](deploy/PYTHONANYWHERE.md).
+
+Кратко:
+
+1. Загрузить код в `/home/USERNAME/autoparts-tracker`.
+2. Создать виртуальное окружение и установить `requirements.txt`.
+3. Создать `.env` из `deploy/env.pythonanywhere.example`.
+4. Создать Manual Web App, указать virtualenv и WSGI-файл.
+5. Добавить статическое правило `/static/` → `app/static`.
+6. Нажать **Reload**.
+
+Streamlit Cloud для этого проекта не подходит: он запускает только
+Streamlit-приложения, а не Flask.
+
 ## Доступ с телефона и планшета
 
 Интерфейс адаптирован под небольшие экраны: меню превращается в выдвижную панель,
@@ -244,6 +262,7 @@ HTTP-ошибка, таймаут или недоступность провай
 ```text
 autoparts-tracker/
 ├─ .github/workflows/       # CI: запуск тестов на GitHub Actions
+├─ deploy/                  # WSGI, пример .env и инструкция для PythonAnywhere
 ├─ app/
 │  ├─ __init__.py           # фабрика приложения, фильтры, контекст, ошибки
 │  ├─ config.py             # конфигурация из .env
